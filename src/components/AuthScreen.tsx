@@ -30,6 +30,10 @@ function formatAuthError(err: unknown): string {
   if (code === 'auth/operation-not-allowed') {
     return 'Email/Password sign-in is not yet enabled in your Firebase Console (Authentication → Sign-in method → Email/Password), or use Continue with Google below.';
   }
+  if (code === 'auth/unauthorized-domain') {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return `This domain (${host}) is not authorized for Firebase sign-in yet. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`;
+  }
   if (code === 'auth/popup-closed-by-user') {
     return 'Google sign-in popup was closed before completing.';
   }
