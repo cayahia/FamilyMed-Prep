@@ -1,0 +1,449 @@
+{
+  "entities": {
+    "UserStudyProfile": {
+      "title": "UserStudyProfile",
+      "description": "Core non-PII Family Medicine study profile and aggregate counters for a medical student.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "trainingLevel": {
+          "type": "string",
+          "description": "Medical student or residency training level.",
+          "maxLength": 80
+        },
+        "institution": {
+          "type": "string",
+          "description": "Medical school or training centre.",
+          "maxLength": 120
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Whether initial profile setup is complete."
+        },
+        "targetExamDate": {
+          "type": "string",
+          "description": "Target Membership exam date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "weeklyTestGoal": {
+          "type": "number",
+          "description": "Weekly target number of completed tests."
+        },
+        "weeklyStudyHoursGoal": {
+          "type": "number",
+          "description": "Weekly target study hours."
+        },
+        "completedSkills": {
+          "type": "array",
+          "description": "Bounded list of completed curriculum skill keys (max 250)."
+        },
+        "moduleStats": {
+          "type": "object",
+          "description": "Per-module attempted and correct counts map."
+        },
+        "dailyLogs": {
+          "type": "object",
+          "description": "Map of YYYY-MM-DD activity summaries."
+        },
+        "aiRecommendations": {
+          "type": "array",
+          "description": "Bounded list of up to 8 personalized study recommendations."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "targetExamDate",
+        "weeklyTestGoal",
+        "weeklyStudyHoursGoal",
+        "completedSkills",
+        "moduleStats",
+        "dailyLogs",
+        "aiRecommendations",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document storing the student email address.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "QuizAttemptRecord": {
+      "title": "QuizAttemptRecord",
+      "description": "Completed objective Practice, Topic, or Brain Teaser quiz record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["practice", "topic", "brain-teaser"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "moduleId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "subtopic": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "score": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "percentage": {
+          "type": "number"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "wrongItems": {
+          "type": "array",
+          "description": "Bounded list of up to 150 wrong-answer remediation records."
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "mode",
+        "title",
+        "score",
+        "total",
+        "percentage",
+        "passed",
+        "durationSeconds",
+        "wrongItems",
+        "completedAt",
+        "createdAt"
+      ]
+    },
+    "AssignmentSubmissionRecord": {
+      "title": "AssignmentSubmissionRecord",
+      "description": "Graded subjective assignment submission with rubric breakdown.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assignmentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assignmentTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "moduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "typedAnswer": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "uploadedFileNames": {
+          "type": "array",
+          "description": "Up to 5 uploaded filenames."
+        },
+        "grading": {
+          "type": "object",
+          "description": "Structured rubric grading result."
+        },
+        "submittedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "assignmentId",
+        "assignmentTitle",
+        "moduleId",
+        "typedAnswer",
+        "uploadedFileNames",
+        "grading",
+        "submittedAt",
+        "createdAt"
+      ]
+    },
+    "ExamAttemptRecord": {
+      "title": "ExamAttemptRecord",
+      "description": "Combined Objective (Paper 1) + Subjective (Paper 2) Membership Exam attempt.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "objectiveScore": {
+          "type": "number"
+        },
+        "objectiveTotal": {
+          "type": "number"
+        },
+        "objectivePercent": {
+          "type": "number"
+        },
+        "subjectiveScore": {
+          "type": "number"
+        },
+        "subjectiveTotal": {
+          "type": "number"
+        },
+        "subjectivePercent": {
+          "type": "number"
+        },
+        "combinedPercent": {
+          "type": "number"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "wrongObjectiveItems": {
+          "type": "array"
+        },
+        "subjectiveResults": {
+          "type": "array"
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "examId",
+        "examTitle",
+        "durationSeconds",
+        "objectiveScore",
+        "objectiveTotal",
+        "objectivePercent",
+        "subjectiveScore",
+        "subjectiveTotal",
+        "subjectivePercent",
+        "combinedPercent",
+        "passed",
+        "wrongObjectiveItems",
+        "subjectiveResults",
+        "completedAt",
+        "createdAt"
+      ]
+    },
+    "FlashcardProgressRecord": {
+      "title": "FlashcardProgressRecord",
+      "description": "Spaced repetition scheduling state for an individual flashcard.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "moduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "ease": {
+          "type": "number"
+        },
+        "intervalDays": {
+          "type": "number"
+        },
+        "repetitions": {
+          "type": "number"
+        },
+        "nextReviewAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastRating": {
+          "type": "string",
+          "enum": ["again", "hard", "good", "easy"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "cardId",
+        "moduleId",
+        "ease",
+        "intervalDays",
+        "repetitions",
+        "nextReviewAt",
+        "lastRating",
+        "updatedAt"
+      ]
+    },
+    "CustomStudyItem": {
+      "title": "CustomStudyItem",
+      "description": "AI-generated custom MCQ or flashcard saved by the student.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["question", "flashcard", "assignment"]
+        },
+        "moduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "kind", "moduleId", "payload", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserStudyProfile" },
+      "description": "Student aggregate profile, goals, skills checklist, module mastery, and recommendations."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Strictly owner-isolated PII such as student email."
+    },
+    "/users/{userId}/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttemptRecord" },
+      "description": "Student quiz attempts and wrong-answer explanations."
+    },
+    "/users/{userId}/assignmentSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/AssignmentSubmissionRecord" },
+      "description": "Student subjective assignment submissions and automated rubric grading."
+    },
+    "/users/{userId}/examAttempts/{examAttemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttemptRecord" },
+      "description": "Student full mock exam attempts combining Paper 1 and Paper 2."
+    },
+    "/users/{userId}/flashcardProgress/{cardId}": {
+      "schema": { "$ref": "#/entities/FlashcardProgressRecord" },
+      "description": "Student SM-2 spaced repetition state per flashcard."
+    },
+    "/users/{userId}/customContent/{itemId}": {
+      "schema": { "$ref": "#/entities/CustomStudyItem" },
+      "description": "Student saved AI-generated practice questions and flashcards."
+    }
+  }
+}

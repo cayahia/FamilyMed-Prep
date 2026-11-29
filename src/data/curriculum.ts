@@ -1,0 +1,481 @@
+import { CurriculumModule, RotationEntry } from '../types';
+
+export const CURRICULUM_MODULES: CurriculumModule[] = [
+  {
+    id: 'fm-1',
+    code: '5.1',
+    title: 'Principles of Family Medicine I',
+    shortTitle: 'Principles I',
+    category: 'Foundations',
+    description:
+      'Foundations of family practice: scope, family dynamics, general & family systems theory, nuclear family life cycle, genograms, family circle therapy, and the gateway doctor role.',
+    rotationWeeks: 8,
+    subtopics: [
+      '1. What is Family Medicine? Background, scope and domain',
+      '2. Concept of Family Dynamics in Health and Disease',
+      '3. The Family Physician’s role in health care delivery',
+      '4. The Family: definitions, peculiar attributes & basic family tasks',
+      '5. General systems theory',
+      '6. Family systems theory: traditional nuclear family life cycle, dislocation and re-establishment',
+      '7. Creating the Family Genogram',
+      '8. Family circle sessions & therapy: family-centred care, health and community context',
+      '9. Skills of the Family Physician',
+      '10. Essential attributes of the Family Physician & Gateway Doctor role',
+    ],
+    clinicalSkills: [
+      'Constructing a 3-generation Family Genogram with medical and psychosocial symbols',
+      'Facilitating a Family Circle / Family Conference session',
+      'Writing structured referral letters and coordinating consultant feedback',
+    ],
+  },
+  {
+    id: 'fm-2',
+    code: '5.2',
+    title: 'Principles of Family Medicine II (Psychosocial)',
+    shortTitle: 'Principles II',
+    category: 'Foundations',
+    description:
+      'Sociological and psychological aspects of health and illness: community attitudes, chronic care, spirituality, communication skills, grief & palliative care, alternate medicine, and medico-legal ethics.',
+    rotationWeeks: 6,
+    subtopics: [
+      '11. Health and illness: community attitude, illness behaviour, community morale',
+      '12. Care of the chronically ill',
+      '13. Spirituality in patient care',
+      '14. Communication skills',
+      '15. Doctor-Patient relationship',
+      '16. Management of grief and care of the dying (Palliative Care)',
+      '17. Sources of healing outside health services (Alternate Medicine)',
+      '18. Urbanization and economic factors — implications on health',
+      '19. Ethics and medico-legal matters',
+    ],
+    clinicalSkills: [
+      'Breaking bad news using SPIKES communication protocol',
+      'Longitudinal Family Case Study follow-up (minimum 1-year continuity)',
+      'Medico-legal documentation, informed consent, and confidentiality',
+    ],
+  },
+  {
+    id: 'adult-med',
+    code: '5.3',
+    title: 'Adult Medicine',
+    shortTitle: 'Adult Medicine',
+    category: 'Core Medicine',
+    description:
+      'Comprehensive internal medicine across respiratory, cardiovascular, nervous, GI, infectious diseases (malaria, HIV, TB), haematology, hepatobiliary, pancreas, genitourinary, endocrine, skin, and rheumatology.',
+    rotationWeeks: 14,
+    subtopics: [
+      '20-26. Respiratory: Viral/bacterial URTI, bronchitis, bronchiectasis, pneumonias, asthma, TB, industrial lung disease',
+      '27-33. Cardiovascular: Congenital HD, IHD/MI, Acute & Chronic LVF, Hypertension, Cardiac Tamponade, DVT/PE, ECG & Echo',
+      '34-40. Nervous System: Meningitis/encephalitis, Strokes & TIA, Peripheral Neuropathy, UMN/LMN, Epilepsy, Parkinsonism, Coma',
+      '41-42. Gastrointestinal: Peptic Ulcer Disease, GERD',
+      '43-47. Common Infections: Malaria, Enteric Fever, Haemorrhagic Fevers, Schistosomiasis, HIV/AIDS, Tetanus, Rabies, Herpes',
+      '48-57. Blood, Liver, Gall Bladder & Pancreas: Anaemias, Sickle Cell, Leukaemia/Lymphoma, Hepatitis, Liver failure, Pancreatitis',
+      '58-64. Genito-Urinary: UTI, Glomerulonephritis/Nephrotic syndrome, Renal Calculi, Renal failure, Water/electrolyte disorders',
+      '65-68. Endocrine: Diabetes mellitus, DKA, Hypoglycaemia, Obesity, Lipid & Thyroid disorders',
+      '69-84. Dermatology & Rheumatology: Allergic/infectious skin disease, Psoriasis, Leprosy, RA, OA, Gout, Low back pain, CTS',
+    ],
+    clinicalSkills: [
+      'Interpretation of lung function tests and Peak Expiratory Flow Rate (PEFR)',
+      'Performing and interpreting 12-lead ECG recordings',
+      'Cut down for IV infusion and central line insertion',
+      'Aspiration of pleural or pericardial effusion',
+      'Abdominal paracentesis and diagnostic tap for blood or pus',
+      'Lumbar puncture, lymph node biopsy, and Menghini needle liver biopsy',
+    ],
+  },
+  {
+    id: 'geriatrics',
+    code: '5.4',
+    title: 'Geriatric Medicine',
+    shortTitle: 'Geriatrics',
+    category: 'Population & Life-Stage',
+    description:
+      'Care of older adults: stroke (haemorrhage vs infarction), Alzheimer’s disease, Parkinsonism, peripheral neuritis, insomnia, BPH/prostate cancer, constipation, eye/ear disorders, bedsores, falls, and social isolation.',
+    rotationWeeks: 4,
+    subtopics: [
+      '85-86. Introduction to Geriatric Medicine & common disorders of old age',
+      '87-90. Nervous System: Haemorrhagic & ischaemic stroke, Alzheimer Disease, Parkinsonism, Peripheral Neuritis',
+      '91. Insomnia and sleep disorders in the elderly',
+      '92-94. Prostate enlargement (benign/malignant), GI constipation/haemorrhoids, Prostate cancer screening',
+      '95-96. Geriatric Eye (cataract, glaucoma) & Ear disorders (deafness assessment)',
+      '97-99. Bedsores, Falls, Loneliness/boredom/suicide prevention, HelpAge community visits',
+    ],
+    clinicalSkills: [
+      'Comprehensive Geriatric Assessment (CGA) including cognition and fall risk',
+      'Urinary catheterization and suprapubic cystotomy for acute retention',
+      'Pressure ulcer staging, prevention, and wound care',
+    ],
+  },
+  {
+    id: 'urology',
+    code: '5.5',
+    title: 'Urology',
+    shortTitle: 'Urology',
+    category: 'Surgical & Acute',
+    description:
+      'Applied genito-urinary anatomy, acute and chronic urinary retention, urethral stricture, benign and malignant prostatic enlargement (PSA), male infertility, and sexual dysfunction.',
+    rotationWeeks: 3,
+    subtopics: [
+      '100. Applied anatomy of the genito-urinary system',
+      '101-102. Acute and Chronic urinary retention: causes, clinical features, diagnosis, cystotomy',
+      '103. Urethral stricture: aetiology, clinical features and management',
+      '104-106. Prostatic enlargement: BPH vs Carcinoma of Prostate (PSA, prostatic acid phosphatase)',
+      '107-108. Male Infertility & Sexual Dysfunction',
+      '109. Urological Skills: Urethral dilation, cystotomy, catheter passage',
+    ],
+    clinicalSkills: [
+      'Passage of urethral catheter (Foley / Coude)',
+      'Suprapubic cystotomy for acute urinary retention',
+      'Dilation of the urethra in urethral stricture',
+    ],
+  },
+  {
+    id: 'general-surgery',
+    code: '5.6',
+    title: 'General Surgery',
+    shortTitle: 'General Surgery',
+    category: 'Surgical & Acute',
+    description:
+      'Abdominal emergencies, hernias, scrotal swellings, breast lumps & cancer, neck/thyroid swellings, obstructive jaundice, GI bleeding, colorectal cancer, cutaneous excisions, fluid/electrolyte balance, and shock.',
+    rotationWeeks: 12,
+    subtopics: [
+      '110-115. Abdominal Emergencies: Appendicitis, Intestinal Obstruction, Cholecystitis, Perforated PU, Pancreatitis',
+      '116-119. Hernias & Scrotal Swellings: Strangulated/External hernias, Spermatic cord torsion, Hydrocoele, Orchitis, Testicular Ca',
+      '120-125. Breast & Neck: Benign/malignant breast swellings, Breast cancer staging, Paget’s disease, Goitre, Thyroid cancer',
+      '126-135. Hepatobiliary & GI Surgery: Obstructive jaundice, Gallstones, Pancreas Ca, Upper/Lower GI bleed, Oesophageal varices, Rectal Ca',
+      '136-146. Soft Tissue, Fluid & Shock: Chronic ulcers, Lipoma, Sebaceous cyst, Ainhum, Abscess I&D, Fluid/electrolyte balance, Shock',
+    ],
+    clinicalSkills: [
+      'Appendectomy, reducible hernia repair, and hydrocoelectomy',
+      'Excision biopsy of breast lumps, lipoma, ganglion, sebaceous cyst',
+      'Incision and drainage of superficial and deep abscesses; suturing lacerations',
+      'Shock resuscitation, blood grouping & crossmatching',
+    ],
+  },
+  {
+    id: 'neurosurgery',
+    code: '5.7',
+    title: 'Neurosurgery',
+    shortTitle: 'Neurosurgery',
+    category: 'Surgical & Acute',
+    description:
+      'Hydrocephalus, brain tumours, backbone syndrome, cerebral thrombosis/embolism, spinal cord compression, and neuro-imaging procedures (X-ray, myelogram, CT scan).',
+    rotationWeeks: 2,
+    subtopics: [
+      '147. Hydrocephalus: aetiology, clinical presentation, diagnosis, treatment & prognosis',
+      '148. Tumours of the brain: clinical presentation, CT/myelogram investigations, management',
+      '149. Backbone Syndrome: aetiology, clinical features, diagnosis and treatment',
+      '150. Cerebral Thrombosis and Embolism',
+      '151-152. Spinal Cord Compression & Neuro-imaging procedures (X-ray, Myelogram, CT)',
+    ],
+    clinicalSkills: [
+      'Initial diagnosis and stabilization of severe head injury and raised ICP',
+      'Interpretation of cranial CT scans and spinal radiographs/myelograms',
+      'Neurological localization of spinal cord compression emergencies',
+    ],
+  },
+  {
+    id: 'anaesthesia',
+    code: '5.8',
+    title: 'Anaesthesia',
+    shortTitle: 'Anaesthesia',
+    category: 'Surgical & Acute',
+    description:
+      'Pathophysiology of pain, anaesthetic pharmacology, general anaesthesia (inhalational & IV), outpatient anaesthesia, local/regional nerve blocks, spinal anaesthesia, and BLS/ALS.',
+    rotationWeeks: 4,
+    subtopics: [
+      '153. Introduction to anaesthesia & pathophysiology of pain',
+      '154. Anaesthetic Agents: thiopentone, suxamethonium, ketamine, diazepam, drug interactions',
+      '155a. General Anaesthesia: Inhalation, IV, outpatient indications (D&C, circumcision)',
+      '155b. Local & Regional Anaesthesia: infiltration, topical, brachial plexus, wrist, intercostal, caesarean field block',
+      '155c. Spinal Anaesthesia: indications, contraindications, post-op complications & life support',
+    ],
+    clinicalSkills: [
+      'Passing oral airways, laryngeal mask airway (LMA), and endotracheal intubation',
+      'Administering local infiltration, nerve blocks, and short outpatient GA',
+      'Monitoring airway, oxygenation, and spinal anaesthesia haemodynamics',
+    ],
+  },
+  {
+    id: 'emergency-trauma',
+    code: '5.9',
+    title: 'Traumatology & Emergency Medicine',
+    shortTitle: 'Emergency & Trauma',
+    category: 'Surgical & Acute',
+    description:
+      'Fractures and wound care, cardiac arrest (BLS/ACLS), ECG arrhythmias, AMI, hypertensive emergencies, PE, pulmonary oedema, acute severe asthma, DKA, acute poisoning, eclampsia, mass casualty triage, and coma.',
+    rotationWeeks: 6,
+    subtopics: [
+      '156. Traumatology: Fractures (clavicle, humerus, radius/ulna, Colles’, tibia/fibula, femur, pelvis, spine, skull) & wound care',
+      '157a. Cardiac & Vascular Emergencies: Cardiac arrest (BLS/ACLS), Arrhythmias, AMI, Hypertensive emergencies, Acute PE, Pulmonary oedema',
+      '157b. Respiratory, Metabolic & Toxicology: Acute respiratory failure, Severe asthma, DKA, Acute renal failure, Acute poisoning, Anaphylaxis',
+      '157c. Obstetric, Neuro & Trauma Emergencies: Eclampsia, Severe head/chest/abdominopelvic/spinal injury, Mass casualty triage, Coma, Status epilepticus, Acute GI bleed',
+    ],
+    clinicalSkills: [
+      'Cardiopulmonary resuscitation (CPR), AED, manual defibrillation & synchronized cardioversion',
+      'Reduction of jaw, shoulder, and hip dislocations; POP & Thomas splint application',
+      'Rapid mass-casualty triage and management of the unconscious patient',
+    ],
+  },
+  {
+    id: 'community-health',
+    code: '5.10',
+    title: 'Community Health & Occupational Medicine',
+    shortTitle: 'Community Health',
+    category: 'Population & Life-Stage',
+    description:
+      'Under-five clinics, growth charts, nutrition & malnutrition, EPI immunizations, community obstetrics, family planning, biostatistics & research methodology, epidemiology, sanitation, and occupational hazards.',
+    rotationWeeks: 10,
+    subtopics: [
+      '158-162. Community Child Health, Under-five clinics, growth charts, home-based continuity records',
+      '163-164. Nutrition (breastfeeding, weaning, kwashiorkor) & Immunizations (BCG, DPT, Polio, Measles, Yellow fever, Pentavalent, Hep B)',
+      '165-166. Community Obstetrics (at-risk antenatal referrals, TBAs) & Family Planning (barrier, hormonal, Norplant, IUD, surgical)',
+      '167-171. Biostatistics, Research Methodology, Epidemiology, Environmental sanitation & epidemic investigation',
+      '172-175. Occupational Medicine: physical/economic/psych/biological industrial hazards & workman’s compensation',
+    ],
+    clinicalSkills: [
+      'Plotting and interpreting Under-5 Road-to-Health growth charts',
+      'Organizing community health education and epidemic outbreak investigation',
+      'Biostatistical data analysis and evidence-based medicine critical appraisal',
+    ],
+  },
+  {
+    id: 'child-health',
+    code: '5.11',
+    title: 'Child Health',
+    shortTitle: 'Child Health',
+    category: 'Population & Life-Stage',
+    description:
+      'Neonatal resuscitation & pathology (asphyxia, sepsis, jaundice, LBW), paediatric infections (malaria, ARI, measles, meningitis, gastroenteritis/ORT), sickle cell crisis, malnutrition, burns, poisoning, and convulsions.',
+    rotationWeeks: 8,
+    subtopics: [
+      '176. The Neonate: newborn exam, asphyxia, birth injuries, congenital heart/GI defects, LBW, sepsis, jaundice, tetanus, haemorrhage',
+      '177. Infections: Uncomplicated/severe malaria, ARI/pneumonia, tonsillitis/otitis media, measles + Vit A, pertussis, meningitis, gastroenteritis & ORT',
+      '178-180. Blood Disorders, Skin & Malnutrition: Severe anaemia, Sickle cell crises (sequestration, haemolytic, CVA), impetigo, marasmus/kwashiorkor',
+      '181-189. Emergencies & Development: Burns fluid therapy, poisoning (kerosene, paracetamol, soda), anaphylaxis, severe asthma, PUO, febrile convulsions, failure to thrive',
+    ],
+    clinicalSkills: [
+      'Apgar scoring and neonatal resuscitation',
+      'Paediatric venepuncture, IV cut-down, lumbar puncture, subdural tap, chest tube',
+      'Exchange blood transfusion, phototherapy monitoring, and gastric washout',
+    ],
+  },
+  {
+    id: 'womens-health',
+    code: '5.12',
+    title: 'Women’s Health (Obstetrics & Gynaecology)',
+    shortTitle: 'Women’s Health',
+    category: 'Population & Life-Stage',
+    description:
+      'Normal & high-risk antenatal care, malaria/tetanus prophylaxis, sickle cell in pregnancy, APH/PPH, PET/eclampsia, partograph & assisted/operative labour, PID, puerperal sepsis, fibroids, ovarian cysts, cervical cancer, infertility, and menopause.',
+    rotationWeeks: 12,
+    subtopics: [
+      '190a. Antenatal & Medical Disorders in Pregnancy: malaria/tetanus prophylaxis, HTN, Diabetes, SCD, cardiac/renal disease',
+      '190b. Obstetric Haemorrhages & Hypertensive Disorders: Abortion types, Ectopic, APH (placenta praevia/abruptio), PPH, PET & Eclampsia',
+      '190c. Labour & Delivery: Stages of labour, Partograph, Episiotomy, Vacuum/Forceps, Caesarean section, Prolonged/Obstructed labour, Ruptured uterus',
+      '191a. Gynaecological Infections & Swellings: PID/STIs, Vaginal discharge, Bartholin’s cyst, Puerperal sepsis',
+      '191b. Reproductive Tumours, Infertility & Menopause: Fibroids, Ovarian cyst complications, Choriocarcinoma, Cervical Ca (Pap smear), Menopause & Family Planning',
+    ],
+    clinicalSkills: [
+      'Speculum and bimanual pelvic examination, Pap smear & endocervical swabs',
+      'Partograph monitoring, labour induction, vacuum/forceps delivery & Caesarean section',
+      'Manual removal of placenta, episiotomy/perineal tear repair, IUD & Norplant insertion',
+    ],
+  },
+  {
+    id: 'dermatology',
+    code: '5.13',
+    title: 'Dermatology',
+    shortTitle: 'Dermatology',
+    category: 'Specialties & Diagnostics',
+    description:
+      'Cutaneous manifestations of systemic disease, bacterial skin infections (impetigo, boils/carbuncles), superficial & deep fungal infections, scabies, eczemas/atopic dermatitis, psoriasis, pemphigus, acne vulgaris, and early leprosy.',
+    rotationWeeks: 2,
+    subtopics: [
+      'Skin manifestations of common systemic diseases',
+      'Bacterial skin infections: impetigo, boils, carbuncles, cellulitis',
+      'Fungal, viral and parasitic infections: dermatomycosis, herpes zoster, scabies',
+      'Eczemas, atopic dermatitis, allergic reactions, psoriasis & pemphigus',
+      'Acne vulgaris & early recognition of leprosy',
+    ],
+    clinicalSkills: [
+      'Morphological skin lesion description (macule, papule, plaque, vesicle, pustule)',
+      'Skin scraping KOH preparation and slit-skin smear indication for leprosy',
+      'Topical steroid potency selection and eczema emollient counselling',
+    ],
+  },
+  {
+    id: 'ent',
+    code: '5.14',
+    title: 'Ear, Nose and Throat (ENT)',
+    shortTitle: 'ENT',
+    category: 'Specialties & Diagnostics',
+    description:
+      'Ear trauma, impacted wax & foreign bodies, otitis externa/media, labyrinthitis, facial palsy, epistaxis, sinusitis, rhinitis, throat foreign bodies, pharyngitis/tonsillitis, airway obstruction, dysphagia, and hoarseness.',
+    rotationWeeks: 4,
+    subtopics: [
+      '192. Ear: Applied anatomy, trauma, wax/FB syringing, otitis externa/media, labyrinthitis, facial palsy, otalgia, deafness assessment',
+      '193. Nose: Trauma, nasal FB removal (bent probe), epistaxis, rhinitis, acute/chronic sinusitis, halitosis, anosmia, maxillary sinus Ca',
+      '194. Throat: Pharynx anatomy, fish bone FB removal, pharyngitis, tonsillitis, laryngitis, obstructed airway/tracheostomy, dysphagia, hoarseness',
+    ],
+    clinicalSkills: [
+      'Otoscopy and tuning fork tests (Rinne & Weber)',
+      'Ear syringing and nasal foreign body removal using a bent probe',
+      'Anterior nasal packing for epistaxis and emergency airway/tracheostomy recognition',
+    ],
+  },
+  {
+    id: 'ophthalmology',
+    code: '5.15',
+    title: 'Ophthalmology',
+    shortTitle: 'Ophthalmology',
+    category: 'Specialties & Diagnostics',
+    description:
+      'Visual acuity testing & refractive errors, ocular trauma (abrasions, lacerations, penetrating injury), ocular foreign body removal, infective/allergic red eye, cataract, glaucoma, chalazion, ophthalmia neonatorum, and pterygium.',
+    rotationWeeks: 4,
+    subtopics: [
+      '195-196a. Anatomy, visual acuity testing, refractive errors & ocular trauma (abrasions, laceration, contusion, penetrating injuries)',
+      '196b. Corneal/conjunctival foreign body removal & infective/allergic eye diseases',
+      '196c. Cataract, Glaucoma, Chalazion curettage, Ophthalmia neonatorum, Red eye differential & Pterygium',
+    ],
+    clinicalSkills: [
+      'Snellen visual acuity testing and direct ophthalmoscopy',
+      'Eversion of upper eyelid, saline eye wash & superficial corneal FB removal',
+      'Urgent recognition and referral of acute angle-closure glaucoma and penetrating eye trauma',
+    ],
+  },
+  {
+    id: 'mental-health',
+    code: '5.16',
+    title: 'Mental Health & Radiology/Oncology',
+    shortTitle: 'Mental Health & Imaging',
+    category: 'Specialties & Diagnostics',
+    description:
+      'Headache, seizures, syncope, organic confusional states (cerebral malaria, uraemia), depression, bipolar disorder, anxiety, schizophrenia, substance abuse, suicide prevention, radiological film interpretation, mammography, radiotherapy & chemotherapy.',
+    rotationWeeks: 10,
+    subtopics: [
+      '197-203. Non-Psychiatric & Organic Disorders: Headache, Seizures, Syncope, Coma, Cerebral malaria, Uraemia',
+      '204-213. Psychiatric Disorders: Acutely disturbed patient, Depression, Insomnia, Bipolar disorder, Alcohol/drug abuse, Anxiety, Schizophrenia, Hospital vs home care',
+      '214-218. Clinical Psychology, Doctor-Patient communication, Basic psychotherapy, Stress, Suicide prevention',
+      '219-222. Imaging & Oncology: Chest/spine/pelvis/skull/abdomen X-rays, IVU, Barium, HSG, CT, Ultrasound, Mammography, Radiotherapy & Chemotherapy',
+    ],
+    clinicalSkills: [
+      'Comprehensive Mental State Examination (MSE) and suicide risk assessment',
+      'Safe rapid tranquillization of the acutely disturbed patient',
+      'Systematic interpretation of Chest, Abdominal, Spine, and Pelvic X-rays & Obstetric Ultrasound',
+    ],
+  },
+  {
+    id: 'dentistry',
+    code: '5.17',
+    title: 'Dentistry & Oral Health',
+    shortTitle: 'Dentistry',
+    category: 'Specialties & Diagnostics',
+    description:
+      'Normal and abnormal dentition, traumatic dental injuries, dental caries, gingivitis & chronic periodontitis, toothache management, indications/complications of extraction, halitosis, oral ulcers, and oral cancerous lesions.',
+    rotationWeeks: 2,
+    subtopics: [
+      '223a. Dentition, normal/abnormal eruption, traumatic dental injuries & dental caries',
+      '223b. Gingivitis, chronic periodontal disease, toothache & dental extraction indications/complications',
+      '223c. Preventive dentistry, halitosis, oral ulcers, artificial teeth & oral cancerous lesions',
+    ],
+    clinicalSkills: [
+      'Structured intraoral and dental examination',
+      'Initial pain/infection management of dental abscess and Ludwig’s angina recognition',
+      'Preventive oral hygiene and sugar/fibre dietary counselling',
+    ],
+  },
+  {
+    id: 'lab-medicine',
+    code: '5.18',
+    title: 'Laboratory Medicine (Haematology)',
+    shortTitle: 'Laboratory Medicine',
+    category: 'Specialties & Diagnostics',
+    description:
+      'Normal haematopoiesis, anaemia investigation, blood transfusion & donor screening, haemoglobinopathies (sickling test, Hb electrophoresis, genetic counselling), leukaemias, splenomegaly, and haemorrhagic disorders.',
+    rotationWeeks: 8,
+    subtopics: [
+      '224-226. Haematology, Normal haematopoiesis & Anaemia investigation',
+      '227. Blood Transfusion: indications, complications, blood donation screening (HIV, Hep B/C)',
+      '228. Haemoglobinopathies: Sickling test, Hb electrophoresis, crisis prevention & marriage counselling',
+      '229-231. Leukaemias (acute/chronic), Splenomegaly workup & Haemorrhagic diseases',
+    ],
+    clinicalSkills: [
+      'Preparation of thin and thick blood films for malaria parasites and cell counts',
+      'Estimation of Hb, PCV, ESR, bleeding/clotting time, sickling & Widal tests',
+      'Interpretation of FBC, RFTs (urea/electrolytes/creatinine), LFTs, lipids & TFTs',
+    ],
+  },
+  {
+    id: 'microbiology',
+    code: '5.19',
+    title: 'Microbiology, Pathology & HMIS',
+    shortTitle: 'Microbiology & Pathology',
+    category: 'Specialties & Diagnostics',
+    description:
+      'Microbial pathogenesis & classification, aerobic/anaerobic & Gram +/- bacteria, empirical antibiotic stewardship, gross & histological pathology, autopsy/medico-legal aspects, and Health Administration / HMIS.',
+    rotationWeeks: 4,
+    subtopics: [
+      '232-235. Microbiology: Pathogenesis, microbial classification, aerobic/anaerobic, Gram-positive & Gram-negative bacteria',
+      '236. Guidelines for initial selection of antibiotics & broad-spectrum antibiotic stewardship',
+      '237-239. Pathology: Post-mortem gross/histological findings & common causes of death in children and adults',
+      '240. Health Administration & Health Management Information Systems (HMIS)',
+    ],
+    clinicalSkills: [
+      'Collection of throat, wound, and endocervical/vaginal swabs for culture & sensitivity',
+      'Gram staining, microscopy interpretation, and antibiotic sensitivity disc reading',
+      'Completing death certificates and interpreting medico-legal autopsy reports',
+    ],
+  },
+];
+
+export const COURSE_ROTATIONS: RotationEntry[] = [
+  // Year 1 (52 weeks)
+  { year: 1, order: 1, department: 'Family Practice - 1 (Introductory / Outpatient Care)', weeks: 4 },
+  { year: 1, order: 2, department: 'Family Practice - 2 (Inpatient Care)', weeks: 4 },
+  { year: 1, order: 3, department: 'Adult Medicine (including Dermatology)', weeks: 8 },
+  { year: 1, order: 4, department: 'Women’s Health - 1', weeks: 6 },
+  { year: 1, order: 5, department: 'Child Health', weeks: 8 },
+  { year: 1, order: 6, department: 'Mental Health', weeks: 6 },
+  { year: 1, order: 7, department: 'Laboratory Medicine - 1', weeks: 4 },
+  { year: 1, order: 8, department: 'General Surgery - 1', weeks: 6 },
+  { year: 1, order: 9, department: 'Elective / Skills Consolidation', weeks: 2 },
+  { year: 1, order: 10, department: 'Annual Leave', weeks: 4 },
+
+  // Year 2 (52 weeks)
+  { year: 2, order: 1, department: 'Anaesthesia', weeks: 4 },
+  { year: 2, order: 2, department: 'Accident & Emergencies', weeks: 6 },
+  { year: 2, order: 3, department: 'Community-Oriented Primary Care', weeks: 8 },
+  { year: 2, order: 4, department: 'General Surgery - 2 (District)', weeks: 6 },
+  { year: 2, order: 5, department: 'Radiology', weeks: 4 },
+  { year: 2, order: 6, department: 'Family Practice - 3 (Inpatient Care)', weeks: 4 },
+  { year: 2, order: 7, department: 'Ophthalmology', weeks: 4 },
+  { year: 2, order: 8, department: 'Ear, Nose & Throat (ENT)', weeks: 4 },
+  { year: 2, order: 9, department: 'Women’s Health - 2 (District)', weeks: 6 },
+  { year: 2, order: 10, department: 'Industrial / Occupational Medicine', weeks: 2 },
+  { year: 2, order: 11, department: 'Annual Leave', weeks: 4 },
+
+  // Year 3 (52 weeks)
+  { year: 3, order: 1, department: 'Family Practice - 4 (Outpatient Care)', weeks: 6 },
+  { year: 3, order: 2, department: 'Men’s Health / Urology', weeks: 4 },
+  { year: 3, order: 3, department: 'Oncology', weeks: 2 },
+  { year: 3, order: 4, department: 'Rural Health (District Rotation)', weeks: 12 },
+  { year: 3, order: 5, department: 'Laboratory Medicine - 2', weeks: 4 },
+  { year: 3, order: 6, department: 'Oral Health / Dentistry', weeks: 2 },
+  { year: 3, order: 7, department: 'Dietetics', weeks: 2 },
+  { year: 3, order: 8, department: 'Health Administration & Management', weeks: 4 },
+  { year: 3, order: 9, department: 'Family Practice - 5 (Elective: Palliative, Geriatrics, SERM)', weeks: 8 },
+  { year: 3, order: 10, department: 'Revision Course', weeks: 4 },
+  { year: 3, order: 11, department: 'Annual Leave', weeks: 4 },
+];
+
+export const RECOMMENDED_TEXTBOOKS = [
+  'Rakel, RE & Rakel, DA (2015). Textbook of Family Medicine, 9th Edition.',
+  'Mash, B & Blitz-Lindeque, J (2015). South African Family Practice Manual, 3rd Edition.',
+  'Mash, B. South African Handbook of Family Medicine.',
+  'Faculty of Family Medicine, Ghana College of Physicians & Surgeons — Membership Curriculum & Logbook.',
+];
+
+export function getModuleById(id: string): CurriculumModule {
+  return CURRICULUM_MODULES.find((m) => m.id === id) ?? CURRICULUM_MODULES[0];
+}

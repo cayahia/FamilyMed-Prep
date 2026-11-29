@@ -1,0 +1,8 @@
+{
+  "name": "FamilyMed Prep",
+  "description": "Family Medicine Membership board preparation platform with objective practice & topic quizzes, subjective assignments with multi-format automatic marking, past exams, flashcards, brain teasers, progress analytics, and multi-device sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
