@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cloud, CloudOff, Menu, Moon, Sun } from 'lucide-react';
+import { Cloud, CloudOff, Menu, Moon, Sun, Wifi, WifiOff } from 'lucide-react';
 import { AppRoute } from '../types';
 import { useStudy } from '../context/StudyContext';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -31,7 +31,16 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenMobileMenu,
   onOpenSyncModal,
 }) => {
-  const { profile, user, isSyncing } = useStudy();
+  const {
+    profile,
+    user,
+    isSyncing,
+    isAppEnvironment,
+    isOnline,
+    offlineModeEnabled,
+    setOfflineModeEnabled,
+    isAppOfflineMode,
+  } = useStudy();
   const initial = (profile.name || 'C').replace(/^Dr\.\s*/i, '').charAt(0).toUpperCase() || 'C';
 
   return (
@@ -52,13 +61,47 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="flex items-center gap-3 shrink-0">
         <PWAInstallButton variant="header" />
 
+        {/* App-Only Offline Mode Toggle (only shown in installed desktop/mobile app) */}
+        {isAppEnvironment && (
+          <button
+            type="button"
+            onClick={() => setOfflineModeEnabled(!offlineModeEnabled)}
+            title={
+              !isOnline
+                ? 'Device offline — App Offline Mode active'
+                : offlineModeEnabled
+                ? 'App Offline Mode ON (click to switch to Online)'
+                : 'Switch to App Offline Mode'
+            }
+            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+              isAppOfflineMode
+                ? 'border-amber-500/50 bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#161E2E] text-slate-600 dark:text-slate-300 hover:border-emerald-500/50'
+            }`}
+          >
+            {isAppOfflineMode ? (
+              <WifiOff className="h-3.5 w-3.5 text-amber-500" />
+            ) : (
+              <Wifi className="h-3.5 w-3.5 text-emerald-500" />
+            )}
+            <span className="hidden sm:inline">
+              {isAppOfflineMode ? 'Offline Mode' : 'Online'}
+            </span>
+          </button>
+        )}
+
         {/* Cloud Multi-Device Sync Trigger */}
         <button
           onClick={onOpenSyncModal}
           className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#161E2E] text-slate-700 dark:text-slate-300 hover:border-emerald-500/50 transition-colors whitespace-nowrap shrink-0"
           title="Manage multi-device cloud sync & study goals"
         >
-          {user ? (
+          {isAppOfflineMode ? (
+            <>
+              <CloudOff className="h-3.5 w-3.5 text-amber-500" />
+              <span className="hidden sm:inline">Saved on App</span>
+            </>
+          ) : user ? (
             <>
               <Cloud className={`h-3.5 w-3.5 text-emerald-500 ${isSyncing ? 'animate-pulse' : ''}`} />
               <span className="hidden sm:inline">{isSyncing ? 'Syncing...' : 'Cloud Synced'}</span>

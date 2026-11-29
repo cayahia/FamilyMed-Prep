@@ -54,7 +54,10 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,pdf}'],
+          globIgnores: [
+            '**/assets/aistudio/image_{145bd8f8,15ab7bef,7c827110,af0ef5ef,c337bd53,f9097e85}.png',
+          ],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
           runtimeCaching: [

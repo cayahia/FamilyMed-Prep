@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Cloud, LogIn, LogOut, Smartphone, X } from 'lucide-react';
+import { Check, Cloud, LogIn, LogOut, Smartphone, Wifi, WifiOff, X } from 'lucide-react';
 import { useStudy } from '../context/StudyContext';
 
 interface SyncSettingsModalProps {
@@ -17,7 +17,19 @@ const TRAINING_LEVELS = [
 ];
 
 export const SyncSettingsModal: React.FC<SyncSettingsModalProps> = ({ open, onClose }) => {
-  const { profile, user, syncError, signInWithGoogle, signOutUser, updateProfileSettings } = useStudy();
+  const {
+    profile,
+    user,
+    syncError,
+    signInWithGoogle,
+    signOutUser,
+    updateProfileSettings,
+    isAppEnvironment,
+    isOnline,
+    offlineModeEnabled,
+    setOfflineModeEnabled,
+    isAppOfflineMode,
+  } = useStudy();
   const [name, setName] = useState(profile.name);
   const [trainingLevel, setTrainingLevel] = useState(profile.trainingLevel || TRAINING_LEVELS[2]);
   const [institution, setInstitution] = useState(profile.institution || '');
@@ -148,6 +160,39 @@ export const SyncSettingsModal: React.FC<SyncSettingsModalProps> = ({ open, onCl
           )}
           {syncError && <p className="mt-2 text-xs text-rose-500">{syncError}</p>}
         </div>
+
+        {/* App-Only Offline Mode Section */}
+        {isAppEnvironment && (
+          <div className="mb-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#111724] p-4 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                {isAppOfflineMode ? (
+                  <WifiOff className="h-4 w-4 text-amber-500 shrink-0" />
+                ) : (
+                  <Wifi className="h-4 w-4 text-emerald-500 shrink-0" />
+                )}
+                <span>App Offline Mode</span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {!isOnline
+                  ? 'No internet connection detected. Quizzes, automarking, and autogeneration are running locally.'
+                  : 'Use on-device automarking, autogeneration, and cached progress without internet.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOfflineModeEnabled(!offlineModeEnabled)}
+              disabled={!isOnline}
+              className={`rounded-xl px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 ${
+                isAppOfflineMode
+                  ? 'bg-amber-500 text-white hover:bg-amber-600'
+                  : 'border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500'
+              }`}
+            >
+              {!isOnline ? 'Auto-Active' : offlineModeEnabled ? 'Enabled' : 'Enable'}
+            </button>
+          </div>
+        )}
 
         {/* Profile & Goals Form */}
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">

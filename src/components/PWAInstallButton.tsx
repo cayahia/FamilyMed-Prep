@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Download, Share, X } from 'lucide-react';
-import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
+import { Download, Share, WifiOff, X } from 'lucide-react';
+import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useStudy } from '../context/StudyContext';
 
 interface PWAInstallButtonProps {
   variant?: 'header' | 'auth';
@@ -94,16 +95,17 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
 };
 
 export const OfflineIndicator: React.FC = () => {
-  const isOnline = useOnlineStatus();
+  const { isAppEnvironment, isAppOfflineMode } = useStudy();
 
-  if (isOnline) {
+  // Offline Mode indicator is strictly scoped to installed apps
+  if (!isAppEnvironment || !isAppOfflineMode) {
     return null;
   }
 
   return (
     <div className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-white shadow-lg">
-      <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
-      <span>Offline Mode — Cached study materials active</span>
+      <WifiOff className="h-3.5 w-3.5 shrink-0" />
+      <span>App Offline Mode — Automarking, autogeneration & study data active locally</span>
     </div>
   );
 };

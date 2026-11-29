@@ -11,9 +11,10 @@ import { FLASHCARDS } from '../data/flashcardsAndTeasers';
 import { CURRICULUM_MODULES, getModuleById } from '../data/curriculum';
 import { useStudy } from '../context/StudyContext';
 import { Flashcard } from '../types';
+import { generateStudyItemsOffline } from '../lib/offlineEngine';
 
 export const FlashcardsView: React.FC = () => {
-  const { profile, rateFlashcard, addCustomFlashcards } = useStudy();
+  const { profile, rateFlashcard, addCustomFlashcards, isAppEnvironment, isAppOfflineMode } = useStudy();
   const [moduleFilter, setModuleFilter] = useState<string>('ALL');
   const [dueOnly, setDueOnly] = useState(false);
   const [cardIndex, setCardIndex] = useState(0);
@@ -62,19 +63,42 @@ export const FlashcardsView: React.FC = () => {
     setGenerating(true);
     setGenError(null);
     try {
-      const res = await fetch('/api/generate-study-items', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      let items: Flashcard[] = [];
+      if (isAppOfflineMode) {
+        items = generateStudyItemsOffline({
           moduleId: targetMod.id,
           moduleTitle: `${targetMod.code} ${targetMod.title}`,
           kind: 'flashcard',
           count: 5,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not generate flashcards.');
-      const items: Flashcard[] = Array.isArray(data.items) ? data.items : [];
+        }).items as Flashcard[];
+      } else {
+        try {
+          const res = await fetch('/api/generate-study-items', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              moduleId: targetMod.id,
+              moduleTitle: `${targetMod.code} ${targetMod.title}`,
+              kind: 'flashcard',
+              count: 5,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Could not generate flashcards.');
+          items = Array.isArray(data.items) ? data.items : [];
+        } catch (err) {
+          if (isAppEnvironment) {
+            items = generateStudyItemsOffline({
+              moduleId: targetMod.id,
+              moduleTitle: `${targetMod.code} ${targetMod.title}`,
+              kind: 'flashcard',
+              count: 5,
+            }).items as Flashcard[];
+          } else {
+            throw err;
+          }
+        }
+      }
       if (items.length === 0) throw new Error('No flashcards returned.');
       await addCustomFlashcards(items);
       setModuleFilter(targetMod.id);

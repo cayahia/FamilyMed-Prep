@@ -19,6 +19,7 @@ import { SUBJECTIVE_ASSIGNMENTS } from '../data/assignments';
 import { CURRICULUM_MODULES, getModuleById } from '../data/curriculum';
 import { useStudy } from '../context/StudyContext';
 import { AssignmentGradingResult, AssignmentSubmission, SubjectiveAssignment } from '../types';
+import { generateStudyItemsOffline, gradeSubjectiveOffline } from '../lib/offlineEngine';
 
 const ACCEPTED_MIME_EXT = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,.md';
 const MAX_FILES = 5;
@@ -33,7 +34,13 @@ const ASSIGNMENT_FORMATS = [
 ] as const;
 
 export const AssignmentsView: React.FC = () => {
-  const { profile, recordAssignmentSubmission, addCustomAssignments } = useStudy();
+  const {
+    profile,
+    recordAssignmentSubmission,
+    addCustomAssignments,
+    isAppEnvironment,
+    isAppOfflineMode,
+  } = useStudy();
   const [moduleFilter, setModuleFilter] = useState<string>('ALL');
   const [selectedId, setSelectedId] = useState<string>(SUBJECTIVE_ASSIGNMENTS[0].id);
   const [typedAnswer, setTypedAnswer] = useState('');
@@ -88,23 +95,52 @@ export const AssignmentsView: React.FC = () => {
     setGenAssignError(null);
     try {
       const targetMod = getModuleById(genModuleId);
-      const res = await fetch('/api/generate-study-items', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      let created: SubjectiveAssignment[] = [];
+
+      if (isAppOfflineMode) {
+        created = generateStudyItemsOffline({
           moduleId: targetMod.id,
           moduleTitle: `${targetMod.code} ${targetMod.title}`,
           subtopic: targetMod.subtopics[0] || '',
           assignmentType: genFormat,
           kind: 'assignment',
           count: 1,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not auto-generate verified assignment.');
+        }).items as SubjectiveAssignment[];
+      } else {
+        try {
+          const res = await fetch('/api/generate-study-items', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              moduleId: targetMod.id,
+              moduleTitle: `${targetMod.code} ${targetMod.title}`,
+              subtopic: targetMod.subtopics[0] || '',
+              assignmentType: genFormat,
+              kind: 'assignment',
+              count: 1,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data.error || 'Could not auto-generate verified assignment.');
+          }
+          created = Array.isArray(data.items) ? data.items : [];
+        } catch (err) {
+          if (isAppEnvironment) {
+            created = generateStudyItemsOffline({
+              moduleId: targetMod.id,
+              moduleTitle: `${targetMod.code} ${targetMod.title}`,
+              subtopic: targetMod.subtopics[0] || '',
+              assignmentType: genFormat,
+              kind: 'assignment',
+              count: 1,
+            }).items as SubjectiveAssignment[];
+          } else {
+            throw err;
+          }
+        }
       }
-      const created: SubjectiveAssignment[] = Array.isArray(data.items) ? data.items : [];
+
       if (created.length === 0) {
         throw new Error('The medical board auditor did not accept the draft assignment. Please retry.');
       }
@@ -153,40 +189,80 @@ export const AssignmentsView: React.FC = () => {
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const formData = new FormData();
-      formData.append('typedAnswer', typedAnswer.trim());
-      formData.append('questionTitle', activeAssignment.title);
-      formData.append('clinicalScenario', activeAssignment.clinicalScenario);
-      formData.append('questionPrompt', activeAssignment.prompt);
-      formData.append('modelAnswer', activeAssignment.modelAnswer);
-      formData.append('maxMarks', String(activeAssignment.maxMarks));
-      formData.append('rubric', JSON.stringify(activeAssignment.rubric));
-      for (const f of files) {
-        formData.append('files', f);
+      let grading: AssignmentGradingResult;
+      let uploadedFileNames: string[] = files.map((f) => f.name);
+
+      if (isAppOfflineMode) {
+        const offlineRes = await gradeSubjectiveOffline({
+          typedAnswer: typedAnswer.trim(),
+          questionTitle: activeAssignment.title,
+          clinicalScenario: activeAssignment.clinicalScenario,
+          questionPrompt: activeAssignment.prompt,
+          modelAnswer: activeAssignment.modelAnswer,
+          maxMarks: activeAssignment.maxMarks,
+          rubric: activeAssignment.rubric,
+          files,
+        });
+        uploadedFileNames = offlineRes.uploadedFileNames;
+        grading = offlineRes;
+      } else {
+        const formData = new FormData();
+        formData.append('typedAnswer', typedAnswer.trim());
+        formData.append('questionTitle', activeAssignment.title);
+        formData.append('clinicalScenario', activeAssignment.clinicalScenario);
+        formData.append('questionPrompt', activeAssignment.prompt);
+        formData.append('modelAnswer', activeAssignment.modelAnswer);
+        formData.append('maxMarks', String(activeAssignment.maxMarks));
+        formData.append('rubric', JSON.stringify(activeAssignment.rubric));
+        for (const f of files) {
+          formData.append('files', f);
+        }
+
+        try {
+          const res = await fetch('/api/grade-subjective', {
+            method: 'POST',
+            body: formData,
+          });
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data.error || 'Automatic marking failed. Please try again.');
+          }
+
+          uploadedFileNames = Array.isArray(data.uploadedFileNames)
+            ? data.uploadedFileNames
+            : files.map((f) => f.name);
+          grading = {
+            score: Number(data.score) || 0,
+            maxMarks: Number(data.maxMarks) || activeAssignment.maxMarks,
+            percentage: Number(data.percentage) || 0,
+            passed: Boolean(data.passed),
+            overallFeedback: data.overallFeedback || '',
+            criteriaBreakdown: Array.isArray(data.criteriaBreakdown) ? data.criteriaBreakdown : [],
+            strengths: Array.isArray(data.strengths) ? data.strengths : [],
+            missedPoints: Array.isArray(data.missedPoints) ? data.missedPoints : [],
+            modelAnswerSummary: data.modelAnswerSummary || activeAssignment.modelAnswer,
+            extractedAttachmentSummary: data.extractedAttachmentSummary,
+          };
+        } catch (err) {
+          if (isAppEnvironment) {
+            const offlineRes = await gradeSubjectiveOffline({
+              typedAnswer: typedAnswer.trim(),
+              questionTitle: activeAssignment.title,
+              clinicalScenario: activeAssignment.clinicalScenario,
+              questionPrompt: activeAssignment.prompt,
+              modelAnswer: activeAssignment.modelAnswer,
+              maxMarks: activeAssignment.maxMarks,
+              rubric: activeAssignment.rubric,
+              files,
+            });
+            uploadedFileNames = offlineRes.uploadedFileNames;
+            grading = offlineRes;
+          } else {
+            throw err;
+          }
+        }
       }
-
-      const res = await fetch('/api/grade-subjective', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || 'Automatic marking failed. Please try again.');
-      }
-
-      const grading: AssignmentGradingResult = {
-        score: Number(data.score) || 0,
-        maxMarks: Number(data.maxMarks) || activeAssignment.maxMarks,
-        percentage: Number(data.percentage) || 0,
-        passed: Boolean(data.passed),
-        overallFeedback: data.overallFeedback || '',
-        criteriaBreakdown: Array.isArray(data.criteriaBreakdown) ? data.criteriaBreakdown : [],
-        strengths: Array.isArray(data.strengths) ? data.strengths : [],
-        missedPoints: Array.isArray(data.missedPoints) ? data.missedPoints : [],
-        modelAnswerSummary: data.modelAnswerSummary || activeAssignment.modelAnswer,
-        extractedAttachmentSummary: data.extractedAttachmentSummary,
-      };
 
       const submission: AssignmentSubmission = {
         id: `assign-${Date.now()}`,
@@ -194,9 +270,7 @@ export const AssignmentsView: React.FC = () => {
         assignmentTitle: activeAssignment.title,
         moduleId: activeAssignment.moduleId,
         typedAnswer: typedAnswer.trim(),
-        uploadedFileNames: Array.isArray(data.uploadedFileNames)
-          ? data.uploadedFileNames
-          : files.map((f) => f.name),
+        uploadedFileNames,
         submittedAt: new Date().toISOString(),
         grading,
       };

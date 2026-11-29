@@ -9,14 +9,20 @@ let sharedDeferredPrompt: BeforeInstallPromptEvent | null = null;
 let sharedInstalled = false;
 const listeners = new Set<() => void>();
 
+export function isStandaloneApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true
+  );
+}
+
 function notifyListeners() {
   listeners.forEach((cb) => cb());
 }
 
 if (typeof window !== 'undefined') {
-  sharedInstalled =
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+  sharedInstalled = isStandaloneApp();
 
   window.addEventListener('beforeinstallprompt', (e: Event) => {
     e.preventDefault();
@@ -44,9 +50,7 @@ export function usePWAInstall() {
       setIsInstalled(sharedInstalled);
     };
 
-    const standalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    const standalone = isStandaloneApp();
     if (standalone) {
       sharedInstalled = true;
     }
@@ -55,9 +59,19 @@ export function usePWAInstall() {
     const userAgent = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(userAgent));
 
+    const mq = window.matchMedia('(display-mode: standalone)');
+    const handleDisplayChange = (ev: MediaQueryListEvent) => {
+      if (ev.matches) {
+        sharedInstalled = true;
+        notifyListeners();
+      }
+    };
+    mq.addEventListener?.('change', handleDisplayChange);
+
     listeners.add(sync);
     return () => {
       listeners.delete(sync);
+      mq.removeEventListener?.('change', handleDisplayChange);
     };
   }, []);
 

@@ -16,6 +16,7 @@ import { CURRICULUM_MODULES } from '../data/curriculum';
 import { useStudy } from '../context/StudyContext';
 import { ObjectiveQuestion } from '../types';
 import { QuizRunner } from './QuizRunner';
+import { generateStudyItemsOffline } from '../lib/offlineEngine';
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -37,7 +38,7 @@ const TIMER_PRESETS = [
 ] as const;
 
 export const PracticeModeView: React.FC = () => {
-  const { profile, recordQuizAttempt, addCustomQuestions } = useStudy();
+  const { profile, recordQuizAttempt, addCustomQuestions, isAppEnvironment, isAppOfflineMode } = useStudy();
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [durationMinutes, setDurationMinutes] = useState<number>(30);
   const [instantFeedback, setInstantFeedback] = useState<boolean>(true);
@@ -60,27 +61,59 @@ export const PracticeModeView: React.FC = () => {
   const fetchVerifiedMixedQuestions = async (countNeeded: number): Promise<ObjectiveQuestion[]> => {
     const generated: ObjectiveQuestion[] = [];
     let remaining = countNeeded;
+    const subtopicParam = difficultyFilter !== 'All' ? `${difficultyFilter} clinical vignettes` : '';
+
     while (remaining > 0) {
       const batch = Math.min(remaining, 25);
-      const res = await fetch('/api/generate-study-items', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+
+      if (isAppOfflineMode) {
+        const offline = generateStudyItemsOffline({
           moduleId: 'mixed',
           moduleTitle: 'All 19 Family Medicine Curriculum Modules',
-          subtopic: difficultyFilter !== 'All' ? `${difficultyFilter} clinical vignettes` : '',
+          subtopic: subtopicParam,
           kind: 'question',
           count: batch,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not auto-generate verified practice questions.');
+        });
+        generated.push(...(offline.items as ObjectiveQuestion[]));
+        remaining -= batch;
+        continue;
       }
-      const items: ObjectiveQuestion[] = Array.isArray(data.items) ? data.items : [];
-      if (items.length === 0) break;
-      generated.push(...items);
-      remaining -= batch;
+
+      try {
+        const res = await fetch('/api/generate-study-items', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            moduleId: 'mixed',
+            moduleTitle: 'All 19 Family Medicine Curriculum Modules',
+            subtopic: subtopicParam,
+            kind: 'question',
+            count: batch,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Could not auto-generate verified practice questions.');
+        }
+        const items: ObjectiveQuestion[] = Array.isArray(data.items) ? data.items : [];
+        if (items.length === 0) break;
+        generated.push(...items);
+        remaining -= batch;
+      } catch (err) {
+        if (isAppEnvironment) {
+          const offline = generateStudyItemsOffline({
+            moduleId: 'mixed',
+            moduleTitle: 'All 19 Family Medicine Curriculum Modules',
+            subtopic: subtopicParam,
+            kind: 'question',
+            count: batch,
+          });
+          generated.push(...(offline.items as ObjectiveQuestion[]));
+          remaining -= batch;
+        } else {
+          throw err;
+        }
+      }
     }
     if (generated.length > 0) {
       await addCustomQuestions(generated);

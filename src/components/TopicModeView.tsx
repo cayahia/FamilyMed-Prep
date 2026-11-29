@@ -5,6 +5,7 @@ import { getQuestionsByModule } from '../data/questions';
 import { useStudy } from '../context/StudyContext';
 import { CurriculumModule, ObjectiveQuestion } from '../types';
 import { QuizRunner } from './QuizRunner';
+import { generateStudyItemsOffline } from '../lib/offlineEngine';
 
 interface TopicModeViewProps {
   initialModuleId?: string | null;
@@ -38,7 +39,7 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 export const TopicModeView: React.FC<TopicModeViewProps> = ({ initialModuleId }) => {
-  const { profile, recordQuizAttempt, addCustomQuestions } = useStudy();
+  const { profile, recordQuizAttempt, addCustomQuestions, isAppEnvironment, isAppOfflineMode } = useStudy();
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('All');
   const [selectedModuleId, setSelectedModuleId] = useState<string>(initialModuleId || 'adult-med');
   const [selectedSubtopic, setSelectedSubtopic] = useState<string>('ALL');
@@ -83,27 +84,59 @@ export const TopicModeView: React.FC<TopicModeViewProps> = ({ initialModuleId })
   const fetchVerifiedModuleQuestions = async (countNeeded: number): Promise<ObjectiveQuestion[]> => {
     const generated: ObjectiveQuestion[] = [];
     let remaining = countNeeded;
+    const subtopicVal = selectedSubtopic === 'ALL' ? '' : selectedSubtopic;
+
     while (remaining > 0) {
       const batch = Math.min(remaining, 25);
-      const res = await fetch('/api/generate-study-items', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+
+      if (isAppOfflineMode) {
+        const offline = generateStudyItemsOffline({
           moduleId: activeModule.id,
           moduleTitle: `${activeModule.code} ${activeModule.title}`,
-          subtopic: selectedSubtopic === 'ALL' ? '' : selectedSubtopic,
+          subtopic: subtopicVal,
           kind: 'question',
           count: batch,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to generate clinically verified board questions.');
+        });
+        generated.push(...(offline.items as ObjectiveQuestion[]));
+        remaining -= batch;
+        continue;
       }
-      const items: ObjectiveQuestion[] = Array.isArray(data.items) ? data.items : [];
-      if (items.length === 0) break;
-      generated.push(...items);
-      remaining -= batch;
+
+      try {
+        const res = await fetch('/api/generate-study-items', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            moduleId: activeModule.id,
+            moduleTitle: `${activeModule.code} ${activeModule.title}`,
+            subtopic: subtopicVal,
+            kind: 'question',
+            count: batch,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Failed to generate clinically verified board questions.');
+        }
+        const items: ObjectiveQuestion[] = Array.isArray(data.items) ? data.items : [];
+        if (items.length === 0) break;
+        generated.push(...items);
+        remaining -= batch;
+      } catch (err) {
+        if (isAppEnvironment) {
+          const offline = generateStudyItemsOffline({
+            moduleId: activeModule.id,
+            moduleTitle: `${activeModule.code} ${activeModule.title}`,
+            subtopic: subtopicVal,
+            kind: 'question',
+            count: batch,
+          });
+          generated.push(...(offline.items as ObjectiveQuestion[]));
+          remaining -= batch;
+        } else {
+          throw err;
+        }
+      }
     }
     if (generated.length > 0) {
       await addCustomQuestions(generated);

@@ -35,9 +35,19 @@ import {
   UserStudyProfile,
 } from '../types';
 import { CURRICULUM_MODULES, getModuleById } from '../data/curriculum';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  isOfflineFirestoreError,
+  OperationType,
+} from '../lib/firebase';
+import { isStandaloneApp } from '../hooks/usePWAInstall';
+import { generateRecommendationsOffline } from '../lib/offlineEngine';
 
 const LOCAL_STORAGE_KEY_PREFIX = 'familymed_prep_profile_v2_';
+const APP_OFFLINE_MODE_KEY = 'familymed_app_offline_mode_v1';
 
 function todayKey(date = new Date()): string {
   return date.toISOString().slice(0, 10);
@@ -199,6 +209,11 @@ interface StudyContextValue {
   }) => Promise<void>;
   refreshAiRecommendations: () => Promise<void>;
   isRefreshingRecs: boolean;
+  isAppEnvironment: boolean;
+  isOnline: boolean;
+  offlineModeEnabled: boolean;
+  setOfflineModeEnabled: (enabled: boolean) => void;
+  isAppOfflineMode: boolean;
 }
 
 const StudyContext = createContext<StudyContextValue | null>(null);
@@ -212,6 +227,51 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isRefreshingRecs, setIsRefreshingRecs] = useState(false);
+  const [isAppEnvironment, setIsAppEnvironment] = useState<boolean>(() => isStandaloneApp());
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [offlineModeEnabled, setOfflineModeEnabledState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(APP_OFFLINE_MODE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const mq = window.matchMedia('(display-mode: standalone)');
+    const updateAppEnv = () => setIsAppEnvironment(isStandaloneApp());
+    const handleOnline = () => {
+      setIsOnline(true);
+      setSyncError(null);
+    };
+    const handleOffline = () => setIsOnline(false);
+
+    updateAppEnv();
+    mq.addEventListener?.('change', updateAppEnv);
+    window.addEventListener('appinstalled', updateAppEnv);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      mq.removeEventListener?.('change', updateAppEnv);
+      window.removeEventListener('appinstalled', updateAppEnv);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const setOfflineModeEnabled = useCallback((enabled: boolean) => {
+    setOfflineModeEnabledState(enabled);
+    try {
+      localStorage.setItem(APP_OFFLINE_MODE_KEY, String(enabled));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  // Offline Mode is strictly scoped to installed PWA apps
+  const isAppOfflineMode = isAppEnvironment && (!isOnline || offlineModeEnabled);
 
   // Cache per-UID locally so returning sessions load instantaneously
   useEffect(() => {
@@ -292,7 +352,17 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           setNeedsOnboarding(false);
         }
       } catch (err) {
-        handleFirestoreError(err, OperationType.GET, `users/${uid}`);
+        if (isOfflineFirestoreError(err)) {
+          // Offline in installed app: trust cached profile and attach resilient listeners
+          setNeedsOnboarding((prev) => prev && !profile.name);
+          setProfileReady(true);
+          setIsSyncing(false);
+          if (isAppEnvironment) {
+            setSyncError('Offline Mode — Using cached app profile; changes sync when back online.');
+          }
+        } else {
+          handleFirestoreError(err, OperationType.GET, `users/${uid}`);
+        }
       }
 
       if (!active) return;
@@ -327,7 +397,12 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             setIsSyncing(false);
           },
           (err) => {
-            handleFirestoreError(err, OperationType.GET, `users/${uid}`);
+            if (isOfflineFirestoreError(err)) {
+              setProfileReady(true);
+              setIsSyncing(false);
+            } else {
+              handleFirestoreError(err, OperationType.GET, `users/${uid}`);
+            }
           }
         )
       );
@@ -340,7 +415,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             const list = snap.docs.map((docItem) => docItem.data() as QuizAttempt);
             setProfile((prev) => ({ ...prev, quizAttempts: list }));
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, `users/${uid}/quizAttempts`)
+          (err) => {
+            if (!isOfflineFirestoreError(err)) {
+              handleFirestoreError(err, OperationType.LIST, `users/${uid}/quizAttempts`);
+            }
+          }
         )
       );
 
@@ -352,7 +431,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             const list = snap.docs.map((docItem) => docItem.data() as AssignmentSubmission);
             setProfile((prev) => ({ ...prev, assignmentSubmissions: list }));
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, `users/${uid}/assignmentSubmissions`)
+          (err) => {
+            if (!isOfflineFirestoreError(err)) {
+              handleFirestoreError(err, OperationType.LIST, `users/${uid}/assignmentSubmissions`);
+            }
+          }
         )
       );
 
@@ -364,7 +447,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             const list = snap.docs.map((docItem) => docItem.data() as ExamAttempt);
             setProfile((prev) => ({ ...prev, examAttempts: list }));
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, `users/${uid}/examAttempts`)
+          (err) => {
+            if (!isOfflineFirestoreError(err)) {
+              handleFirestoreError(err, OperationType.LIST, `users/${uid}/examAttempts`);
+            }
+          }
         )
       );
 
@@ -380,7 +467,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             }
             setProfile((prev) => ({ ...prev, flashcardProgress: map }));
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, `users/${uid}/flashcardProgress`)
+          (err) => {
+            if (!isOfflineFirestoreError(err)) {
+              handleFirestoreError(err, OperationType.LIST, `users/${uid}/flashcardProgress`);
+            }
+          }
         )
       );
 
@@ -405,7 +496,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               customAssignments: asgns,
             }));
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, `users/${uid}/customContent`)
+          (err) => {
+            if (!isOfflineFirestoreError(err)) {
+              handleFirestoreError(err, OperationType.LIST, `users/${uid}/customContent`);
+            }
+          }
         )
       );
     };
@@ -577,7 +672,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             updatedAt: serverTimestamp(),
           });
         } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, path);
+          if (isOfflineFirestoreError(err)) {
+            setSyncError('Offline Mode — Saved locally; will sync automatically when online.');
+          } else {
+            handleFirestoreError(err, OperationType.UPDATE, path);
+          }
         }
       }
     },
@@ -666,7 +765,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           });
           await updateStatsAndDailyLogs(nextModuleStats, nextDailyLogs);
         } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, path);
+          if (isOfflineFirestoreError(err)) {
+            setSyncError('Offline Mode — Quiz saved locally; will sync when online.');
+          } else {
+            handleFirestoreError(err, OperationType.CREATE, path);
+          }
         }
       }
     },
@@ -727,7 +830,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           });
           await updateStatsAndDailyLogs(nextModuleStats, nextDailyLogs);
         } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, path);
+          if (isOfflineFirestoreError(err)) {
+            setSyncError('Offline Mode — Assignment saved locally; will sync when online.');
+          } else {
+            handleFirestoreError(err, OperationType.CREATE, path);
+          }
         }
       }
     },
@@ -807,7 +914,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           });
           await updateStatsAndDailyLogs(nextModuleStats, nextDailyLogs);
         } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, path);
+          if (isOfflineFirestoreError(err)) {
+            setSyncError('Offline Mode — Exam saved locally; will sync when online.');
+          } else {
+            handleFirestoreError(err, OperationType.CREATE, path);
+          }
         }
       }
     },
@@ -879,7 +990,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             updatedAt: serverTimestamp(),
           });
         } catch (err) {
-          handleFirestoreError(err, OperationType.WRITE, path);
+          if (isOfflineFirestoreError(err)) {
+            setSyncError('Offline Mode — Flashcard rating saved locally.');
+          } else {
+            handleFirestoreError(err, OperationType.WRITE, path);
+          }
         }
       }
     },
@@ -903,7 +1018,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             updatedAt: serverTimestamp(),
           });
         } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, path);
+          if (isOfflineFirestoreError(err)) {
+            setSyncError('Offline Mode — Clinical skill saved locally.');
+          } else {
+            handleFirestoreError(err, OperationType.UPDATE, path);
+          }
         }
       }
     },
@@ -930,7 +1049,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               createdAt: serverTimestamp(),
             });
           } catch (err) {
-            handleFirestoreError(err, OperationType.CREATE, path);
+            if (isOfflineFirestoreError(err)) {
+              setSyncError('Offline Mode — Generated questions saved locally.');
+            } else {
+              handleFirestoreError(err, OperationType.CREATE, path);
+            }
           }
         }
       }
@@ -958,7 +1081,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               createdAt: serverTimestamp(),
             });
           } catch (err) {
-            handleFirestoreError(err, OperationType.CREATE, path);
+            if (isOfflineFirestoreError(err)) {
+              setSyncError('Offline Mode — Flashcards saved locally.');
+            } else {
+              handleFirestoreError(err, OperationType.CREATE, path);
+            }
           }
         }
       }
@@ -986,7 +1113,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               createdAt: serverTimestamp(),
             });
           } catch (err) {
-            handleFirestoreError(err, OperationType.CREATE, path);
+            if (isOfflineFirestoreError(err)) {
+              setSyncError('Offline Mode — Generated assignment saved locally.');
+            } else {
+              handleFirestoreError(err, OperationType.CREATE, path);
+            }
           }
         }
       }
@@ -1034,7 +1165,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             updatedAt: serverTimestamp(),
           });
         } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, path);
+          if (isOfflineFirestoreError(err)) {
+            setSyncError('Offline Mode — Preferences saved locally.');
+          } else {
+            handleFirestoreError(err, OperationType.UPDATE, path);
+          }
         }
       }
     },
@@ -1052,32 +1187,47 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const refreshAiRecommendations = useCallback(async () => {
     setIsRefreshingRecs(true);
     try {
-      const moduleLines = CURRICULUM_MODULES.map((m) => {
-        const st = profile.moduleStats[m.id];
-        if (!st || st.attempted === 0) return `- ${m.id} (${m.code} ${m.title}): Not yet tested`;
-        const pct = Math.round((st.correct / st.attempted) * 100);
-        return `- ${m.id} (${m.code} ${m.title}): ${pct}% accuracy (${st.correct}/${st.attempted})`;
-      }).join('\n');
+      let recs: StudyRecommendation[] = [];
 
-      const summary = `Total Quizzes: ${profile.quizAttempts.length}
+      if (isAppOfflineMode) {
+        recs = generateRecommendationsOffline(profile);
+      } else {
+        const moduleLines = CURRICULUM_MODULES.map((m) => {
+          const st = profile.moduleStats[m.id];
+          if (!st || st.attempted === 0) return `- ${m.id} (${m.code} ${m.title}): Not yet tested`;
+          const pct = Math.round((st.correct / st.attempted) * 100);
+          return `- ${m.id} (${m.code} ${m.title}): ${pct}% accuracy (${st.correct}/${st.attempted})`;
+        }).join('\n');
+
+        const summary = `Total Quizzes: ${profile.quizAttempts.length}
 Total Assignments Graded: ${profile.assignmentSubmissions.length}
 Total Board Exams: ${profile.examAttempts.length}
 Module Breakdown:
 ${moduleLines}`;
 
-      const res = await fetch('/api/study-recommendations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ summary }),
-      });
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => ({}));
-        throw new Error(errBody.error || 'Could not generate study recommendations.');
+        try {
+          const res = await fetch('/api/study-recommendations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ summary }),
+          });
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            throw new Error(errBody.error || 'Could not generate study recommendations.');
+          }
+          const data = await res.json();
+          recs = Array.isArray(data.recommendations)
+            ? data.recommendations.slice(0, 8)
+            : [];
+        } catch (err) {
+          if (isAppEnvironment) {
+            recs = generateRecommendationsOffline(profile);
+          } else {
+            throw err;
+          }
+        }
       }
-      const data = await res.json();
-      const recs: StudyRecommendation[] = Array.isArray(data.recommendations)
-        ? data.recommendations.slice(0, 8)
-        : [];
+
       const updatedTimestamp = new Date().toISOString();
 
       setProfile((prev) => ({
@@ -1091,16 +1241,15 @@ ${moduleLines}`;
           aiRecommendations: recs,
           aiRecommendationsUpdatedAt: updatedTimestamp,
           updatedAt: serverTimestamp(),
-        });
+        }).catch(() => {});
       }
     } finally {
       setIsRefreshingRecs(false);
     }
   }, [
-    profile.assignmentSubmissions.length,
-    profile.examAttempts.length,
-    profile.moduleStats,
-    profile.quizAttempts.length,
+    isAppEnvironment,
+    isAppOfflineMode,
+    profile,
     user,
   ]);
 
@@ -1142,6 +1291,11 @@ ${moduleLines}`;
     updateProfileSettings,
     refreshAiRecommendations,
     isRefreshingRecs,
+    isAppEnvironment,
+    isOnline,
+    offlineModeEnabled,
+    setOfflineModeEnabled,
+    isAppOfflineMode,
   };
 
   return <StudyContext.Provider value={value}>{children}</StudyContext.Provider>;

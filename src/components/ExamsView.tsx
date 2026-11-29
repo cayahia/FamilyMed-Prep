@@ -24,12 +24,13 @@ import {
   ExamSubjectiveResult,
   QuizAnswerRecord,
 } from '../types';
+import { gradeSubjectiveOffline } from '../lib/offlineEngine';
 
 const LETTERS = ['A', 'B', 'C', 'D'] as const;
 const ACCEPTED_MIME_EXT = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,.md';
 
 export const ExamsView: React.FC = () => {
-  const { profile, recordExamAttempt } = useStudy();
+  const { profile, recordExamAttempt, isAppEnvironment, isAppOfflineMode } = useStudy();
   const [activeExam, setActiveExam] = useState<ExamPaper | null>(null);
   const [stage, setStage] = useState<'objective' | 'subjective' | 'results'>('objective');
 
@@ -186,46 +187,84 @@ export const ExamsView: React.FC = () => {
           continue;
         }
 
-        const fd = new FormData();
-        fd.append('typedAnswer', typed);
-        fd.append('questionTitle', sq.title);
-        fd.append('clinicalScenario', sq.scenario);
-        fd.append('questionPrompt', sq.prompt);
-        fd.append('modelAnswer', sq.modelAnswer);
-        fd.append('maxMarks', String(sq.maxMarks));
-        fd.append('rubric', JSON.stringify(sq.rubric));
-        for (const f of attached) fd.append('files', f);
+        let grading: AssignmentGradingResult;
+        let uploadedFileNames: string[] = attached.map((f) => f.name);
 
-        const res = await fetch('/api/grade-subjective', {
-          method: 'POST',
-          body: fd,
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data.error || `Failed marking ${sq.title}`);
+        if (isAppOfflineMode) {
+          const offlineRes = await gradeSubjectiveOffline({
+            typedAnswer: typed,
+            questionTitle: sq.title,
+            clinicalScenario: sq.scenario,
+            questionPrompt: sq.prompt,
+            modelAnswer: sq.modelAnswer,
+            maxMarks: sq.maxMarks,
+            rubric: sq.rubric,
+            files: attached,
+          });
+          uploadedFileNames = offlineRes.uploadedFileNames;
+          grading = offlineRes;
+        } else {
+          const fd = new FormData();
+          fd.append('typedAnswer', typed);
+          fd.append('questionTitle', sq.title);
+          fd.append('clinicalScenario', sq.scenario);
+          fd.append('questionPrompt', sq.prompt);
+          fd.append('modelAnswer', sq.modelAnswer);
+          fd.append('maxMarks', String(sq.maxMarks));
+          fd.append('rubric', JSON.stringify(sq.rubric));
+          for (const f of attached) fd.append('files', f);
+
+          try {
+            const res = await fetch('/api/grade-subjective', {
+              method: 'POST',
+              body: fd,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(data.error || `Failed marking ${sq.title}`);
+            }
+
+            uploadedFileNames = Array.isArray(data.uploadedFileNames)
+              ? data.uploadedFileNames
+              : attached.map((f) => f.name);
+            grading = {
+              score: Number(data.score) || 0,
+              maxMarks: Number(data.maxMarks) || sq.maxMarks,
+              percentage: Number(data.percentage) || 0,
+              passed: Boolean(data.passed),
+              overallFeedback: data.overallFeedback || '',
+              criteriaBreakdown: Array.isArray(data.criteriaBreakdown) ? data.criteriaBreakdown : [],
+              strengths: Array.isArray(data.strengths) ? data.strengths : [],
+              missedPoints: Array.isArray(data.missedPoints) ? data.missedPoints : [],
+              modelAnswerSummary: data.modelAnswerSummary || sq.modelAnswer,
+              extractedAttachmentSummary: data.extractedAttachmentSummary,
+            };
+          } catch (err) {
+            if (isAppEnvironment) {
+              const offlineRes = await gradeSubjectiveOffline({
+                typedAnswer: typed,
+                questionTitle: sq.title,
+                clinicalScenario: sq.scenario,
+                questionPrompt: sq.prompt,
+                modelAnswer: sq.modelAnswer,
+                maxMarks: sq.maxMarks,
+                rubric: sq.rubric,
+                files: attached,
+              });
+              uploadedFileNames = offlineRes.uploadedFileNames;
+              grading = offlineRes;
+            } else {
+              throw err;
+            }
+          }
         }
-
-        const grading: AssignmentGradingResult = {
-          score: Number(data.score) || 0,
-          maxMarks: Number(data.maxMarks) || sq.maxMarks,
-          percentage: Number(data.percentage) || 0,
-          passed: Boolean(data.passed),
-          overallFeedback: data.overallFeedback || '',
-          criteriaBreakdown: Array.isArray(data.criteriaBreakdown) ? data.criteriaBreakdown : [],
-          strengths: Array.isArray(data.strengths) ? data.strengths : [],
-          missedPoints: Array.isArray(data.missedPoints) ? data.missedPoints : [],
-          modelAnswerSummary: data.modelAnswerSummary || sq.modelAnswer,
-          extractedAttachmentSummary: data.extractedAttachmentSummary,
-        };
 
         subjectiveScore += grading.score;
         subjectiveResults.push({
           questionId: sq.id,
           title: sq.title,
           typedAnswer: typed,
-          uploadedFileNames: Array.isArray(data.uploadedFileNames)
-            ? data.uploadedFileNames
-            : attached.map((f) => f.name),
+          uploadedFileNames,
           grading,
         });
       }
