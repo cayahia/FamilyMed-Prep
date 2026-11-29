@@ -2,6 +2,7 @@ import React from 'react';
 import { Cloud, CloudOff, Menu, Moon, Sun } from 'lucide-react';
 import { AppRoute } from '../types';
 import { useStudy } from '../context/StudyContext';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   activeRoute: AppRoute;
@@ -49,6 +50,8 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="flex items-center gap-3 shrink-0">
+        <PWAInstallButton variant="header" />
+
         {/* Cloud Multi-Device Sync Trigger */}
         <button
           onClick={onOpenSyncModal}

@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useStudy } from '../context/StudyContext';
+import { PWAInstallButton } from './PWAInstallButton';
 
 function formatAuthError(err: unknown): string {
   const code = (err as { code?: string })?.code || '';
@@ -347,6 +348,8 @@ export const AuthScreen: React.FC = () => {
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
           <span>Your login stays saved on this device until you sign out.</span>
         </div>
+
+        <PWAInstallButton variant="auth" />
       </div>
     </div>
   );

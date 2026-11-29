@@ -23,6 +23,7 @@ import { CurriculumView } from './components/CurriculumView';
 import { AuthScreen } from './components/AuthScreen';
 import { VerifyEmailScreen } from './components/VerifyEmailScreen';
 import { ProfileOnboardingScreen } from './components/ProfileOnboardingScreen';
+import { OfflineIndicator } from './components/PWAInstallButton';
 
 interface AppShellProps {
   darkMode: boolean;
@@ -153,6 +154,7 @@ export default function App() {
           darkMode={darkMode}
           onToggleDarkMode={() => setDarkMode((d) => !d)}
         />
+        <OfflineIndicator />
       </StudyProvider>
     </ErrorBoundary>
   );
