@@ -53,7 +53,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({ onNavigate }) =>
         </div>
 
         <a
-          href="/assets/aistudio/Family_Medicine_Membership_Curriculum_08bbbe95.pdf"
+          href={`${import.meta.env.BASE_URL}assets/aistudio/Family_Medicine_Membership_Curriculum_08bbbe95.pdf`}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition-colors shrink-0"

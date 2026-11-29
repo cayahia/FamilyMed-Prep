@@ -115,7 +115,7 @@ export const AuthScreen: React.FC = () => {
         <div className="text-center space-y-3">
           <div className="mx-auto h-16 w-16 overflow-hidden rounded-2xl bg-white p-1 border border-slate-200 dark:border-slate-700 shadow-sm">
             <img
-              src="/assets/aistudio/image_381292d7.png"
+              src={`${import.meta.env.BASE_URL}assets/aistudio/image_381292d7.png`}
               alt="Family Medicine Preparation Logo"
               className="h-full w-full object-contain"
             />

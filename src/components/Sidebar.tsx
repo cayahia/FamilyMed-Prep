@@ -60,7 +60,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-white p-0.5 border border-slate-200 dark:border-slate-700 shadow-sm">
             <img
-              src="/assets/aistudio/image_381292d7.png"
+              src={`${import.meta.env.BASE_URL}assets/aistudio/image_381292d7.png`}
               alt="Family Medicine Preparation Logo"
               referrerPolicy="no-referrer"
               className="h-full w-full object-contain"
