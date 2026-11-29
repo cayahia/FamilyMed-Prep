@@ -11,6 +11,32 @@ import {
   UserStudyProfile,
 } from '../types';
 
+export class ApiValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ApiValidationError';
+  }
+}
+
+export async function parseApiJsonResponse(res: Response, fallbackMsg: string): Promise<Record<string, unknown>> {
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  const isJson = contentType.includes('application/json');
+  const data = isJson ? ((await res.json().catch(() => ({}))) as Record<string, unknown>) : {};
+
+  if (!res.ok) {
+    const errText = typeof data.error === 'string' && data.error.trim() ? data.error.trim() : fallbackMsg;
+    if (res.status === 400 && isJson && typeof data.error === 'string') {
+      throw new ApiValidationError(errText);
+    }
+    throw new Error(errText);
+  }
+
+  if (!isJson) {
+    throw new Error(fallbackMsg);
+  }
+  return data;
+}
+
 const STOP_WORDS = new Set([
   'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'are', 'was', 'were',
   'have', 'has', 'had', 'not', 'but', 'can', 'will', 'may', 'should', 'could', 'would',

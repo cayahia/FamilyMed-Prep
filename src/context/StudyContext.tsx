@@ -45,7 +45,11 @@ import {
   stripUndefinedDeep,
 } from '../lib/firebase';
 import { isStandaloneApp } from '../hooks/usePWAInstall';
-import { generateRecommendationsOffline } from '../lib/offlineEngine';
+import {
+  ApiValidationError,
+  generateRecommendationsOffline,
+  parseApiJsonResponse,
+} from '../lib/offlineEngine';
 
 const LOCAL_STORAGE_KEY_PREFIX = 'familymed_prep_profile_v2_';
 const APP_OFFLINE_MODE_KEY = 'familymed_app_offline_mode_v1';
@@ -1236,20 +1240,15 @@ ${moduleLines}`;
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ summary }),
           });
-          if (!res.ok) {
-            const errBody = await res.json().catch(() => ({}));
-            throw new Error(errBody.error || 'Could not generate study recommendations.');
-          }
-          const data = await res.json();
+          const data = await parseApiJsonResponse(res, 'Could not generate study recommendations.');
           recs = Array.isArray(data.recommendations)
-            ? data.recommendations.slice(0, 8)
+            ? (data.recommendations as StudyRecommendation[]).slice(0, 8)
             : [];
         } catch (err) {
-          if (isAppEnvironment) {
-            recs = generateRecommendationsOffline(profile);
-          } else {
+          if (err instanceof ApiValidationError) {
             throw err;
           }
+          recs = generateRecommendationsOffline(profile);
         }
       }
 

@@ -11,11 +11,15 @@ import { FLASHCARDS } from '../data/flashcardsAndTeasers';
 import { CURRICULUM_MODULES, getModuleById } from '../data/curriculum';
 import { useStudy } from '../context/StudyContext';
 import { Flashcard } from '../types';
-import { generateStudyItemsOffline } from '../lib/offlineEngine';
+import {
+  ApiValidationError,
+  generateStudyItemsOffline,
+  parseApiJsonResponse,
+} from '../lib/offlineEngine';
 import { formatReadableError } from '../lib/firebase';
 
 export const FlashcardsView: React.FC = () => {
-  const { profile, rateFlashcard, addCustomFlashcards, isAppEnvironment, isAppOfflineMode } = useStudy();
+  const { profile, rateFlashcard, addCustomFlashcards, isAppOfflineMode } = useStudy();
   const [moduleFilter, setModuleFilter] = useState<string>('ALL');
   const [dueOnly, setDueOnly] = useState(false);
   const [cardIndex, setCardIndex] = useState(0);
@@ -84,20 +88,18 @@ export const FlashcardsView: React.FC = () => {
               count: 5,
             }),
           });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || 'Could not generate flashcards.');
-          items = Array.isArray(data.items) ? data.items : [];
+          const data = await parseApiJsonResponse(res, 'Could not generate flashcards.');
+          items = Array.isArray(data.items) ? (data.items as Flashcard[]) : [];
         } catch (err) {
-          if (isAppEnvironment) {
-            items = generateStudyItemsOffline({
-              moduleId: targetMod.id,
-              moduleTitle: `${targetMod.code} ${targetMod.title}`,
-              kind: 'flashcard',
-              count: 5,
-            }).items as Flashcard[];
-          } else {
+          if (err instanceof ApiValidationError) {
             throw err;
           }
+          items = generateStudyItemsOffline({
+            moduleId: targetMod.id,
+            moduleTitle: `${targetMod.code} ${targetMod.title}`,
+            kind: 'flashcard',
+            count: 5,
+          }).items as Flashcard[];
         }
       }
       if (items.length === 0) throw new Error('No flashcards returned.');

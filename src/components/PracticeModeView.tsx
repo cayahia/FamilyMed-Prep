@@ -16,7 +16,11 @@ import { CURRICULUM_MODULES } from '../data/curriculum';
 import { useStudy } from '../context/StudyContext';
 import { ObjectiveQuestion } from '../types';
 import { QuizRunner } from './QuizRunner';
-import { generateStudyItemsOffline } from '../lib/offlineEngine';
+import {
+  ApiValidationError,
+  generateStudyItemsOffline,
+  parseApiJsonResponse,
+} from '../lib/offlineEngine';
 import { formatReadableError } from '../lib/firebase';
 
 function shuffle<T>(arr: T[]): T[] {
@@ -39,7 +43,7 @@ const TIMER_PRESETS = [
 ] as const;
 
 export const PracticeModeView: React.FC = () => {
-  const { profile, recordQuizAttempt, addCustomQuestions, isAppEnvironment, isAppOfflineMode } = useStudy();
+  const { profile, recordQuizAttempt, addCustomQuestions, isAppOfflineMode } = useStudy();
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [durationMinutes, setDurationMinutes] = useState<number>(30);
   const [instantFeedback, setInstantFeedback] = useState<boolean>(true);
@@ -92,28 +96,29 @@ export const PracticeModeView: React.FC = () => {
             count: batch,
           }),
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data.error || 'Could not auto-generate verified practice questions.');
-        }
-        const items: ObjectiveQuestion[] = Array.isArray(data.items) ? data.items : [];
+        const data = await parseApiJsonResponse(
+          res,
+          'Could not auto-generate verified practice questions.'
+        );
+        const items: ObjectiveQuestion[] = Array.isArray(data.items)
+          ? (data.items as ObjectiveQuestion[])
+          : [];
         if (items.length === 0) break;
         generated.push(...items);
         remaining -= batch;
       } catch (err) {
-        if (isAppEnvironment) {
-          const offline = generateStudyItemsOffline({
-            moduleId: 'mixed',
-            moduleTitle: 'All 19 Family Medicine Curriculum Modules',
-            subtopic: subtopicParam,
-            kind: 'question',
-            count: batch,
-          });
-          generated.push(...(offline.items as ObjectiveQuestion[]));
-          remaining -= batch;
-        } else {
+        if (err instanceof ApiValidationError) {
           throw err;
         }
+        const offline = generateStudyItemsOffline({
+          moduleId: 'mixed',
+          moduleTitle: 'All 19 Family Medicine Curriculum Modules',
+          subtopic: subtopicParam,
+          kind: 'question',
+          count: batch,
+        });
+        generated.push(...(offline.items as ObjectiveQuestion[]));
+        remaining -= batch;
       }
     }
     if (generated.length > 0) {

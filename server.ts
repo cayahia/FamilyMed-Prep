@@ -223,8 +223,13 @@ Strict Marking Rules:
         },
       });
 
-      const rawText = (response.text ?? '{}').trim();
-      const graded = JSON.parse(rawText);
+      const rawText = (response.text ?? '{}')
+        .trim()
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      const graded = JSON.parse(rawText || '{}');
 
       // Reconcile criteriaBreakdown deterministically so rubric rows and total score ALWAYS match
       const rawBreakdown: Array<{
@@ -662,6 +667,7 @@ Rules:
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     if (fs.existsSync(distDir)) {
+      app.use('/FamilyMed-Prep', express.static(distDir));
       app.use(express.static(distDir));
       app.get('*', (_req: Request, res: Response) => {
         res.sendFile(path.join(distDir, 'index.html'));

@@ -19,7 +19,12 @@ import { SUBJECTIVE_ASSIGNMENTS } from '../data/assignments';
 import { CURRICULUM_MODULES, getModuleById } from '../data/curriculum';
 import { useStudy } from '../context/StudyContext';
 import { AssignmentGradingResult, AssignmentSubmission, SubjectiveAssignment } from '../types';
-import { generateStudyItemsOffline, gradeSubjectiveOffline } from '../lib/offlineEngine';
+import {
+  ApiValidationError,
+  generateStudyItemsOffline,
+  gradeSubjectiveOffline,
+  parseApiJsonResponse,
+} from '../lib/offlineEngine';
 import { formatReadableError } from '../lib/firebase';
 
 const ACCEPTED_MIME_EXT = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,.md';
@@ -39,7 +44,6 @@ export const AssignmentsView: React.FC = () => {
     profile,
     recordAssignmentSubmission,
     addCustomAssignments,
-    isAppEnvironment,
     isAppOfflineMode,
   } = useStudy();
   const [moduleFilter, setModuleFilter] = useState<string>('ALL');
@@ -121,24 +125,20 @@ export const AssignmentsView: React.FC = () => {
               count: 1,
             }),
           });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            throw new Error(data.error || 'Could not auto-generate verified assignment.');
-          }
-          created = Array.isArray(data.items) ? data.items : [];
+          const data = await parseApiJsonResponse(res, 'Could not auto-generate verified assignment.');
+          created = Array.isArray(data.items) ? (data.items as SubjectiveAssignment[]) : [];
         } catch (err) {
-          if (isAppEnvironment) {
-            created = generateStudyItemsOffline({
-              moduleId: targetMod.id,
-              moduleTitle: `${targetMod.code} ${targetMod.title}`,
-              subtopic: targetMod.subtopics[0] || '',
-              assignmentType: genFormat,
-              kind: 'assignment',
-              count: 1,
-            }).items as SubjectiveAssignment[];
-          } else {
+          if (err instanceof ApiValidationError) {
             throw err;
           }
+          created = generateStudyItemsOffline({
+            moduleId: targetMod.id,
+            moduleTitle: `${targetMod.code} ${targetMod.title}`,
+            subtopic: targetMod.subtopics[0] || '',
+            assignmentType: genFormat,
+            kind: 'assignment',
+            count: 1,
+          }).items as SubjectiveAssignment[];
         }
       }
 
@@ -225,45 +225,44 @@ export const AssignmentsView: React.FC = () => {
             body: formData,
           });
 
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            throw new Error(data.error || 'Automatic marking failed. Please try again.');
-          }
+          const data = await parseApiJsonResponse(res, 'Automatic marking failed. Please try again.');
 
           uploadedFileNames = Array.isArray(data.uploadedFileNames)
-            ? data.uploadedFileNames
+            ? (data.uploadedFileNames as string[])
             : files.map((f) => f.name);
           grading = {
             score: Number(data.score) || 0,
             maxMarks: Number(data.maxMarks) || activeAssignment.maxMarks,
             percentage: Number(data.percentage) || 0,
             passed: Boolean(data.passed),
-            overallFeedback: data.overallFeedback || '',
+            overallFeedback: typeof data.overallFeedback === 'string' ? data.overallFeedback : '',
             criteriaBreakdown: Array.isArray(data.criteriaBreakdown) ? data.criteriaBreakdown : [],
             strengths: Array.isArray(data.strengths) ? data.strengths : [],
             missedPoints: Array.isArray(data.missedPoints) ? data.missedPoints : [],
-            modelAnswerSummary: data.modelAnswerSummary || activeAssignment.modelAnswer,
+            modelAnswerSummary:
+              typeof data.modelAnswerSummary === 'string' && data.modelAnswerSummary
+                ? data.modelAnswerSummary
+                : activeAssignment.modelAnswer,
             ...(data.extractedAttachmentSummary
               ? { extractedAttachmentSummary: String(data.extractedAttachmentSummary) }
               : {}),
           };
         } catch (err) {
-          if (isAppEnvironment) {
-            const offlineRes = await gradeSubjectiveOffline({
-              typedAnswer: typedAnswer.trim(),
-              questionTitle: activeAssignment.title,
-              clinicalScenario: activeAssignment.clinicalScenario,
-              questionPrompt: activeAssignment.prompt,
-              modelAnswer: activeAssignment.modelAnswer,
-              maxMarks: activeAssignment.maxMarks,
-              rubric: activeAssignment.rubric,
-              files,
-            });
-            uploadedFileNames = offlineRes.uploadedFileNames;
-            grading = offlineRes;
-          } else {
+          if (err instanceof ApiValidationError) {
             throw err;
           }
+          const offlineRes = await gradeSubjectiveOffline({
+            typedAnswer: typedAnswer.trim(),
+            questionTitle: activeAssignment.title,
+            clinicalScenario: activeAssignment.clinicalScenario,
+            questionPrompt: activeAssignment.prompt,
+            modelAnswer: activeAssignment.modelAnswer,
+            maxMarks: activeAssignment.maxMarks,
+            rubric: activeAssignment.rubric,
+            files,
+          });
+          uploadedFileNames = offlineRes.uploadedFileNames;
+          grading = offlineRes;
         }
       }
 

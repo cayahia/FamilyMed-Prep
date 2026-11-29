@@ -24,14 +24,18 @@ import {
   ExamSubjectiveResult,
   QuizAnswerRecord,
 } from '../types';
-import { gradeSubjectiveOffline } from '../lib/offlineEngine';
+import {
+  ApiValidationError,
+  gradeSubjectiveOffline,
+  parseApiJsonResponse,
+} from '../lib/offlineEngine';
 import { formatReadableError } from '../lib/firebase';
 
 const LETTERS = ['A', 'B', 'C', 'D'] as const;
 const ACCEPTED_MIME_EXT = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,.md';
 
 export const ExamsView: React.FC = () => {
-  const { profile, recordExamAttempt, isAppEnvironment, isAppOfflineMode } = useStudy();
+  const { profile, recordExamAttempt, isAppOfflineMode } = useStudy();
   const [activeExam, setActiveExam] = useState<ExamPaper | null>(null);
   const [stage, setStage] = useState<'objective' | 'subjective' | 'results'>('objective');
 
@@ -220,45 +224,44 @@ export const ExamsView: React.FC = () => {
               method: 'POST',
               body: fd,
             });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-              throw new Error(data.error || `Failed marking ${sq.title}`);
-            }
+            const data = await parseApiJsonResponse(res, `Failed marking ${sq.title}`);
 
             uploadedFileNames = Array.isArray(data.uploadedFileNames)
-              ? data.uploadedFileNames
+              ? (data.uploadedFileNames as string[])
               : attached.map((f) => f.name);
             grading = {
               score: Number(data.score) || 0,
               maxMarks: Number(data.maxMarks) || sq.maxMarks,
               percentage: Number(data.percentage) || 0,
               passed: Boolean(data.passed),
-              overallFeedback: data.overallFeedback || '',
+              overallFeedback: typeof data.overallFeedback === 'string' ? data.overallFeedback : '',
               criteriaBreakdown: Array.isArray(data.criteriaBreakdown) ? data.criteriaBreakdown : [],
               strengths: Array.isArray(data.strengths) ? data.strengths : [],
               missedPoints: Array.isArray(data.missedPoints) ? data.missedPoints : [],
-              modelAnswerSummary: data.modelAnswerSummary || sq.modelAnswer,
+              modelAnswerSummary:
+                typeof data.modelAnswerSummary === 'string' && data.modelAnswerSummary
+                  ? data.modelAnswerSummary
+                  : sq.modelAnswer,
               ...(data.extractedAttachmentSummary
                 ? { extractedAttachmentSummary: String(data.extractedAttachmentSummary) }
                 : {}),
             };
           } catch (err) {
-            if (isAppEnvironment) {
-              const offlineRes = await gradeSubjectiveOffline({
-                typedAnswer: typed,
-                questionTitle: sq.title,
-                clinicalScenario: sq.scenario,
-                questionPrompt: sq.prompt,
-                modelAnswer: sq.modelAnswer,
-                maxMarks: sq.maxMarks,
-                rubric: sq.rubric,
-                files: attached,
-              });
-              uploadedFileNames = offlineRes.uploadedFileNames;
-              grading = offlineRes;
-            } else {
+            if (err instanceof ApiValidationError) {
               throw err;
             }
+            const offlineRes = await gradeSubjectiveOffline({
+              typedAnswer: typed,
+              questionTitle: sq.title,
+              clinicalScenario: sq.scenario,
+              questionPrompt: sq.prompt,
+              modelAnswer: sq.modelAnswer,
+              maxMarks: sq.maxMarks,
+              rubric: sq.rubric,
+              files: attached,
+            });
+            uploadedFileNames = offlineRes.uploadedFileNames;
+            grading = offlineRes;
           }
         }
 
