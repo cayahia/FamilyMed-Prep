@@ -12,6 +12,7 @@ import { CURRICULUM_MODULES, getModuleById } from '../data/curriculum';
 import { useStudy } from '../context/StudyContext';
 import { Flashcard } from '../types';
 import { generateStudyItemsOffline } from '../lib/offlineEngine';
+import { formatReadableError } from '../lib/firebase';
 
 export const FlashcardsView: React.FC = () => {
   const { profile, rateFlashcard, addCustomFlashcards, isAppEnvironment, isAppOfflineMode } = useStudy();
@@ -106,7 +107,7 @@ export const FlashcardsView: React.FC = () => {
       setCardIndex(0);
       setFlipped(false);
     } catch (err) {
-      setGenError(err instanceof Error ? err.message : 'Generation failed.');
+      setGenError(formatReadableError(err, 'Generation failed.'));
     } finally {
       setGenerating(false);
     }
@@ -174,7 +175,7 @@ export const FlashcardsView: React.FC = () => {
       </div>
 
       {genError && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 break-words [overflow-wrap:anywhere] overflow-hidden">
           {genError}
         </div>
       )}

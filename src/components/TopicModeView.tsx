@@ -6,6 +6,7 @@ import { useStudy } from '../context/StudyContext';
 import { CurriculumModule, ObjectiveQuestion } from '../types';
 import { QuizRunner } from './QuizRunner';
 import { generateStudyItemsOffline } from '../lib/offlineEngine';
+import { formatReadableError } from '../lib/firebase';
 
 interface TopicModeViewProps {
   initialModuleId?: string | null;
@@ -199,7 +200,7 @@ export const TopicModeView: React.FC<TopicModeViewProps> = ({ initialModuleId })
         durationMinutes: Math.min(Math.max(durationMinutes, 0), 120),
       });
     } catch (err) {
-      setGenError(err instanceof Error ? err.message : 'Unable to start topic quiz.');
+      setGenError(formatReadableError(err, 'Unable to start topic quiz.'));
     } finally {
       setStarting(false);
     }
@@ -485,7 +486,7 @@ export const TopicModeView: React.FC<TopicModeViewProps> = ({ initialModuleId })
           </div>
 
           {genError && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500">
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 break-words [overflow-wrap:anywhere] overflow-hidden">
               {genError}
             </div>
           )}

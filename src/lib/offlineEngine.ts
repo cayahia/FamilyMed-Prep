@@ -401,10 +401,11 @@ export async function gradeSubjectiveOffline(
         ? missedPoints.slice(0, 6)
         : ['No major rubric omissions detected by offline marking.'],
     modelAnswerSummary: input.modelAnswer,
-    extractedAttachmentSummary:
-      visualAttachmentNotes.length > 0
-        ? `Offline attachment handler processed: ${visualAttachmentNotes.join(', ')}`
-        : undefined,
+    ...(visualAttachmentNotes.length > 0
+      ? {
+          extractedAttachmentSummary: `Offline attachment handler processed: ${visualAttachmentNotes.join(', ')}`,
+        }
+      : {}),
     uploadedFileNames,
   };
 }

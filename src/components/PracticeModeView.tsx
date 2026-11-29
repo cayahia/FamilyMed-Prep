@@ -17,6 +17,7 @@ import { useStudy } from '../context/StudyContext';
 import { ObjectiveQuestion } from '../types';
 import { QuizRunner } from './QuizRunner';
 import { generateStudyItemsOffline } from '../lib/offlineEngine';
+import { formatReadableError } from '../lib/firebase';
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -171,7 +172,7 @@ export const PracticeModeView: React.FC = () => {
 
       setActiveQuestions(selected.slice(0, targetCount));
     } catch (err) {
-      setStartError(err instanceof Error ? err.message : 'Unable to start practice session.');
+      setStartError(formatReadableError(err, 'Unable to start practice session.'));
     } finally {
       setStarting(false);
     }
@@ -395,9 +396,9 @@ export const PracticeModeView: React.FC = () => {
         </div>
 
         {startError && (
-          <div className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 flex items-start gap-2">
+          <div className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 flex items-start gap-2 overflow-hidden">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{startError}</span>
+            <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{startError}</span>
           </div>
         )}
 

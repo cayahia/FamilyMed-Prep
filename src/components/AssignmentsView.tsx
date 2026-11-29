@@ -20,6 +20,7 @@ import { CURRICULUM_MODULES, getModuleById } from '../data/curriculum';
 import { useStudy } from '../context/StudyContext';
 import { AssignmentGradingResult, AssignmentSubmission, SubjectiveAssignment } from '../types';
 import { generateStudyItemsOffline, gradeSubjectiveOffline } from '../lib/offlineEngine';
+import { formatReadableError } from '../lib/firebase';
 
 const ACCEPTED_MIME_EXT = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,.md';
 const MAX_FILES = 5;
@@ -150,7 +151,7 @@ export const AssignmentsView: React.FC = () => {
       }
       handleSelectAssignment(created[0].id);
     } catch (err) {
-      setGenAssignError(err instanceof Error ? err.message : 'Unable to generate assignment.');
+      setGenAssignError(formatReadableError(err, 'Unable to generate assignment.'));
     } finally {
       setGeneratingAssign(false);
     }
@@ -242,7 +243,9 @@ export const AssignmentsView: React.FC = () => {
             strengths: Array.isArray(data.strengths) ? data.strengths : [],
             missedPoints: Array.isArray(data.missedPoints) ? data.missedPoints : [],
             modelAnswerSummary: data.modelAnswerSummary || activeAssignment.modelAnswer,
-            extractedAttachmentSummary: data.extractedAttachmentSummary,
+            ...(data.extractedAttachmentSummary
+              ? { extractedAttachmentSummary: String(data.extractedAttachmentSummary) }
+              : {}),
           };
         } catch (err) {
           if (isAppEnvironment) {
@@ -278,7 +281,7 @@ export const AssignmentsView: React.FC = () => {
       await recordAssignmentSubmission(submission);
       setLatestSubmission(submission);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to grade assignment.');
+      setErrorMsg(formatReadableError(err, 'Unable to grade assignment.'));
     } finally {
       setSubmitting(false);
     }
@@ -387,7 +390,7 @@ export const AssignmentsView: React.FC = () => {
         </div>
 
         {genAssignError && (
-          <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-500">
+          <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-500 break-words [overflow-wrap:anywhere] overflow-hidden">
             {genAssignError}
           </div>
         )}
@@ -604,9 +607,9 @@ export const AssignmentsView: React.FC = () => {
               </div>
 
               {errorMsg && (
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 flex items-start gap-2">
+                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 flex items-start gap-2 overflow-hidden">
                   <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <span>{errorMsg}</span>
+                  <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{errorMsg}</span>
                 </div>
               )}
 

@@ -25,6 +25,7 @@ import {
   QuizAnswerRecord,
 } from '../types';
 import { gradeSubjectiveOffline } from '../lib/offlineEngine';
+import { formatReadableError } from '../lib/firebase';
 
 const LETTERS = ['A', 'B', 'C', 'D'] as const;
 const ACCEPTED_MIME_EXT = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,.md';
@@ -237,7 +238,9 @@ export const ExamsView: React.FC = () => {
               strengths: Array.isArray(data.strengths) ? data.strengths : [],
               missedPoints: Array.isArray(data.missedPoints) ? data.missedPoints : [],
               modelAnswerSummary: data.modelAnswerSummary || sq.modelAnswer,
-              extractedAttachmentSummary: data.extractedAttachmentSummary,
+              ...(data.extractedAttachmentSummary
+                ? { extractedAttachmentSummary: String(data.extractedAttachmentSummary) }
+                : {}),
             };
           } catch (err) {
             if (isAppEnvironment) {
@@ -297,7 +300,7 @@ export const ExamsView: React.FC = () => {
       setCompletedAttempt(attempt);
       setStage('results');
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Unable to complete exam marking.');
+      setSubmitError(formatReadableError(err, 'Unable to complete exam marking.'));
     } finally {
       setSubmitting(false);
     }
@@ -736,9 +739,9 @@ export const ExamsView: React.FC = () => {
             })}
 
             {submitError && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{submitError}</span>
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 flex items-start gap-2 overflow-hidden">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{submitError}</span>
               </div>
             )}
 

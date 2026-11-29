@@ -42,6 +42,7 @@ import {
   handleFirestoreError,
   isOfflineFirestoreError,
   OperationType,
+  stripUndefinedDeep,
 } from '../lib/firebase';
 import { isStandaloneApp } from '../hooks/usePWAInstall';
 import { generateRecommendationsOffline } from '../lib/offlineEngine';
@@ -666,11 +667,14 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (user && user.emailVerified) {
         const path = `users/${user.uid}`;
         try {
-          await updateDoc(doc(db, 'users', user.uid), {
-            moduleStats: nextModuleStats,
-            dailyLogs: nextDailyLogs,
-            updatedAt: serverTimestamp(),
-          });
+          await updateDoc(
+            doc(db, 'users', user.uid),
+            stripUndefinedDeep({
+              moduleStats: nextModuleStats,
+              dailyLogs: nextDailyLogs,
+              updatedAt: serverTimestamp(),
+            })
+          );
         } catch (err) {
           if (isOfflineFirestoreError(err)) {
             setSyncError('Offline Mode — Saved locally; will sync automatically when online.');
@@ -748,21 +752,24 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const attemptId = sanitizeId(attempt.id);
         const path = `users/${user.uid}/quizAttempts/${attemptId}`;
         try {
-          await setDoc(doc(db, 'users', user.uid, 'quizAttempts', attemptId), {
-            uid: user.uid,
-            mode: attempt.mode,
-            title: attempt.title.slice(0, 200),
-            ...(attempt.moduleId ? { moduleId: attempt.moduleId.slice(0, 64) } : {}),
-            ...(attempt.subtopic ? { subtopic: attempt.subtopic.slice(0, 200) } : {}),
-            score: attempt.score,
-            total: attempt.total,
-            percentage: attempt.percentage,
-            passed: attempt.passed,
-            durationSeconds: attempt.durationSeconds,
-            wrongItems: attempt.wrongItems.slice(0, 150),
-            completedAt: attempt.completedAt,
-            createdAt: serverTimestamp(),
-          });
+          await setDoc(
+            doc(db, 'users', user.uid, 'quizAttempts', attemptId),
+            stripUndefinedDeep({
+              uid: user.uid,
+              mode: attempt.mode,
+              title: attempt.title.slice(0, 200),
+              ...(attempt.moduleId ? { moduleId: attempt.moduleId.slice(0, 64) } : {}),
+              ...(attempt.subtopic ? { subtopic: attempt.subtopic.slice(0, 200) } : {}),
+              score: attempt.score,
+              total: attempt.total,
+              percentage: attempt.percentage,
+              passed: attempt.passed,
+              durationSeconds: attempt.durationSeconds,
+              wrongItems: attempt.wrongItems.slice(0, 150),
+              completedAt: attempt.completedAt,
+              createdAt: serverTimestamp(),
+            })
+          );
           await updateStatsAndDailyLogs(nextModuleStats, nextDailyLogs);
         } catch (err) {
           if (isOfflineFirestoreError(err)) {
@@ -817,17 +824,20 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const subId = sanitizeId(submission.id);
         const path = `users/${user.uid}/assignmentSubmissions/${subId}`;
         try {
-          await setDoc(doc(db, 'users', user.uid, 'assignmentSubmissions', subId), {
-            uid: user.uid,
-            assignmentId: sanitizeId(submission.assignmentId),
-            assignmentTitle: submission.assignmentTitle.slice(0, 200),
-            moduleId: submission.moduleId.slice(0, 64),
-            typedAnswer: submission.typedAnswer.slice(0, 20000),
-            uploadedFileNames: submission.uploadedFileNames.slice(0, 5),
-            grading: submission.grading,
-            submittedAt: submission.submittedAt,
-            createdAt: serverTimestamp(),
-          });
+          await setDoc(
+            doc(db, 'users', user.uid, 'assignmentSubmissions', subId),
+            stripUndefinedDeep({
+              uid: user.uid,
+              assignmentId: sanitizeId(submission.assignmentId),
+              assignmentTitle: submission.assignmentTitle.slice(0, 200),
+              moduleId: submission.moduleId.slice(0, 64),
+              typedAnswer: submission.typedAnswer.slice(0, 20000),
+              uploadedFileNames: submission.uploadedFileNames.slice(0, 5),
+              grading: submission.grading,
+              submittedAt: submission.submittedAt,
+              createdAt: serverTimestamp(),
+            })
+          );
           await updateStatsAndDailyLogs(nextModuleStats, nextDailyLogs);
         } catch (err) {
           if (isOfflineFirestoreError(err)) {
@@ -894,24 +904,27 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const exId = sanitizeId(attempt.id);
         const path = `users/${user.uid}/examAttempts/${exId}`;
         try {
-          await setDoc(doc(db, 'users', user.uid, 'examAttempts', exId), {
-            uid: user.uid,
-            examId: sanitizeId(attempt.examId),
-            examTitle: attempt.examTitle.slice(0, 200),
-            durationSeconds: attempt.durationSeconds,
-            objectiveScore: attempt.objectiveScore,
-            objectiveTotal: attempt.objectiveTotal,
-            objectivePercent: attempt.objectivePercent,
-            subjectiveScore: attempt.subjectiveScore,
-            subjectiveTotal: attempt.subjectiveTotal,
-            subjectivePercent: attempt.subjectivePercent,
-            combinedPercent: attempt.combinedPercent,
-            passed: attempt.passed,
-            wrongObjectiveItems: attempt.wrongObjectiveItems.slice(0, 150),
-            subjectiveResults: attempt.subjectiveResults.slice(0, 20),
-            completedAt: attempt.completedAt,
-            createdAt: serverTimestamp(),
-          });
+          await setDoc(
+            doc(db, 'users', user.uid, 'examAttempts', exId),
+            stripUndefinedDeep({
+              uid: user.uid,
+              examId: sanitizeId(attempt.examId),
+              examTitle: attempt.examTitle.slice(0, 200),
+              durationSeconds: attempt.durationSeconds,
+              objectiveScore: attempt.objectiveScore,
+              objectiveTotal: attempt.objectiveTotal,
+              objectivePercent: attempt.objectivePercent,
+              subjectiveScore: attempt.subjectiveScore,
+              subjectiveTotal: attempt.subjectiveTotal,
+              subjectivePercent: attempt.subjectivePercent,
+              combinedPercent: attempt.combinedPercent,
+              passed: attempt.passed,
+              wrongObjectiveItems: attempt.wrongObjectiveItems.slice(0, 150),
+              subjectiveResults: attempt.subjectiveResults.slice(0, 20),
+              completedAt: attempt.completedAt,
+              createdAt: serverTimestamp(),
+            })
+          );
           await updateStatsAndDailyLogs(nextModuleStats, nextDailyLogs);
         } catch (err) {
           if (isOfflineFirestoreError(err)) {
@@ -978,17 +991,20 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const cleanCardId = sanitizeId(cardId);
         const path = `users/${user.uid}/flashcardProgress/${cleanCardId}`;
         try {
-          await setDoc(doc(db, 'users', user.uid, 'flashcardProgress', cleanCardId), {
-            uid: user.uid,
-            cardId: cleanCardId,
-            moduleId: moduleId.slice(0, 64),
-            ease: record.ease,
-            intervalDays: record.intervalDays,
-            repetitions: record.repetitions,
-            nextReviewAt: record.nextReviewAt,
-            lastRating: record.lastRating,
-            updatedAt: serverTimestamp(),
-          });
+          await setDoc(
+            doc(db, 'users', user.uid, 'flashcardProgress', cleanCardId),
+            stripUndefinedDeep({
+              uid: user.uid,
+              cardId: cleanCardId,
+              moduleId: moduleId.slice(0, 64),
+              ease: record.ease,
+              intervalDays: record.intervalDays,
+              repetitions: record.repetitions,
+              nextReviewAt: record.nextReviewAt,
+              lastRating: record.lastRating,
+              updatedAt: serverTimestamp(),
+            })
+          );
         } catch (err) {
           if (isOfflineFirestoreError(err)) {
             setSyncError('Offline Mode — Flashcard rating saved locally.');
@@ -1041,13 +1057,16 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           const itemId = sanitizeId(q.id);
           const path = `users/${user.uid}/customContent/${itemId}`;
           try {
-            await setDoc(doc(db, 'users', user.uid, 'customContent', itemId), {
-              uid: user.uid,
-              kind: 'question',
-              moduleId: q.moduleId.slice(0, 64),
-              payload: q,
-              createdAt: serverTimestamp(),
-            });
+            await setDoc(
+              doc(db, 'users', user.uid, 'customContent', itemId),
+              stripUndefinedDeep({
+                uid: user.uid,
+                kind: 'question',
+                moduleId: q.moduleId.slice(0, 64),
+                payload: q,
+                createdAt: serverTimestamp(),
+              })
+            );
           } catch (err) {
             if (isOfflineFirestoreError(err)) {
               setSyncError('Offline Mode — Generated questions saved locally.');
@@ -1073,13 +1092,16 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           const itemId = sanitizeId(card.id);
           const path = `users/${user.uid}/customContent/${itemId}`;
           try {
-            await setDoc(doc(db, 'users', user.uid, 'customContent', itemId), {
-              uid: user.uid,
-              kind: 'flashcard',
-              moduleId: card.moduleId.slice(0, 64),
-              payload: card,
-              createdAt: serverTimestamp(),
-            });
+            await setDoc(
+              doc(db, 'users', user.uid, 'customContent', itemId),
+              stripUndefinedDeep({
+                uid: user.uid,
+                kind: 'flashcard',
+                moduleId: card.moduleId.slice(0, 64),
+                payload: card,
+                createdAt: serverTimestamp(),
+              })
+            );
           } catch (err) {
             if (isOfflineFirestoreError(err)) {
               setSyncError('Offline Mode — Flashcards saved locally.');
@@ -1105,13 +1127,16 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           const itemId = sanitizeId(assign.id);
           const path = `users/${user.uid}/customContent/${itemId}`;
           try {
-            await setDoc(doc(db, 'users', user.uid, 'customContent', itemId), {
-              uid: user.uid,
-              kind: 'assignment',
-              moduleId: assign.moduleId.slice(0, 64),
-              payload: assign,
-              createdAt: serverTimestamp(),
-            });
+            await setDoc(
+              doc(db, 'users', user.uid, 'customContent', itemId),
+              stripUndefinedDeep({
+                uid: user.uid,
+                kind: 'assignment',
+                moduleId: assign.moduleId.slice(0, 64),
+                payload: assign,
+                createdAt: serverTimestamp(),
+              })
+            );
           } catch (err) {
             if (isOfflineFirestoreError(err)) {
               setSyncError('Offline Mode — Generated assignment saved locally.');
@@ -1237,11 +1262,14 @@ ${moduleLines}`;
       }));
 
       if (user && user.emailVerified) {
-        await updateDoc(doc(db, 'users', user.uid), {
-          aiRecommendations: recs,
-          aiRecommendationsUpdatedAt: updatedTimestamp,
-          updatedAt: serverTimestamp(),
-        }).catch(() => {});
+        await updateDoc(
+          doc(db, 'users', user.uid),
+          stripUndefinedDeep({
+            aiRecommendations: recs,
+            aiRecommendationsUpdatedAt: updatedTimestamp,
+            updatedAt: serverTimestamp(),
+          })
+        ).catch(() => {});
       }
     } finally {
       setIsRefreshingRecs(false);

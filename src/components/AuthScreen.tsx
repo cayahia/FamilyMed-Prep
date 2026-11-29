@@ -254,9 +254,9 @@ export const AuthScreen: React.FC = () => {
           )}
 
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500 flex items-start gap-2">
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500 flex items-start gap-2 overflow-hidden">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
+              <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{error}</span>
             </div>
           )}
 

@@ -90,7 +90,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onNavigate }) => {
       </div>
 
       {recError && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 break-words [overflow-wrap:anywhere] overflow-hidden">
           {recError}
         </div>
       )}

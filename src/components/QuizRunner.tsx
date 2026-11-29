@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ObjectiveQuestion, QuizAnswerRecord, QuizAttempt } from '../types';
 import { getModuleById } from '../data/curriculum';
+import { formatReadableError } from '../lib/firebase';
 
 interface QuizRunnerProps {
   title: string;
@@ -126,7 +127,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
         return next;
       });
     } catch (err) {
-      setSwapError(err instanceof Error ? err.message : 'Could not change question.');
+      setSwapError(formatReadableError(err, 'Could not change question.'));
     } finally {
       setSwapping(false);
     }
@@ -490,7 +491,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
         </div>
 
         {swapError && (
-          <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-500">
+          <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-500 break-words [overflow-wrap:anywhere] overflow-hidden">
             {swapError}
           </div>
         )}
