@@ -5,17 +5,21 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   FileText,
   Flag,
   Loader2,
   RotateCcw,
+  Sparkles,
   Trash2,
   Upload,
   XCircle,
 } from 'lucide-react';
 import { BOARD_EXAMS } from '../data/exams';
-import { getModuleById } from '../data/curriculum';
+import { ALL_QUESTIONS } from '../data/questions';
+import { CURRICULUM_MODULES, getModuleById } from '../data/curriculum';
 import { useStudy } from '../context/StudyContext';
 import {
   AssignmentGradingResult,
@@ -23,11 +27,15 @@ import {
   ExamPaper,
   ExamSubjectiveResult,
   QuizAnswerRecord,
+  SubjectiveAssignment,
+  SubjectiveExamQuestion,
 } from '../types';
 import {
   ApiValidationError,
+  generateCustomBoardExamOffline,
   gradeSubjectiveOffline,
   parseApiJsonResponse,
+  scrambleQuestionOptions,
 } from '../lib/offlineEngine';
 import { formatReadableError } from '../lib/firebase';
 
@@ -35,7 +43,19 @@ const LETTERS = ['A', 'B', 'C', 'D'] as const;
 const ACCEPTED_MIME_EXT = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,.md';
 
 export const ExamsView: React.FC = () => {
-  const { profile, recordExamAttempt, isAppOfflineMode } = useStudy();
+  const { profile, user, recordExamAttempt, isAppOfflineMode } = useStudy();
+  const customExamStorageKey = `familymed_custom_exams_v1_${user?.uid || 'local'}`;
+  const [customExams, setCustomExams] = useState<ExamPaper[]>(() => {
+    try {
+      const raw = localStorage.getItem(`familymed_custom_exams_v1_${user?.uid || 'local'}`);
+      return raw ? (JSON.parse(raw) as ExamPaper[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [generatingExam, setGeneratingExam] = useState(false);
+  const [genExamError, setGenExamError] = useState<string | null>(null);
+  const [openRubrics, setOpenRubrics] = useState<Record<string, boolean>>({});
   const [activeExam, setActiveExam] = useState<ExamPaper | null>(null);
   const [stage, setStage] = useState<'objective' | 'subjective' | 'results'>('objective');
 
@@ -67,9 +87,26 @@ export const ExamsView: React.FC = () => {
     return () => window.clearInterval(id);
   }, [activeExam, stage]);
 
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(customExamStorageKey);
+      setCustomExams(raw ? (JSON.parse(raw) as ExamPaper[]) : []);
+    } catch {
+      setCustomExams([]);
+    }
+  }, [customExamStorageKey]);
+
+  const allExams = useMemo(() => [...customExams, ...BOARD_EXAMS], [customExams]);
+
   const startExam = (exam: ExamPaper) => {
     autoSubmittedRef.current = false;
-    setActiveExam(exam);
+    // Always scramble Paper I MCQ option order (A/B/C/D) on every attempt or retake
+    const scrambledExam: ExamPaper = {
+      ...exam,
+      objectiveQuestions: exam.objectiveQuestions.map((q) => scrambleQuestionOptions(q)),
+    };
+    setActiveExam(scrambledExam);
+    setOpenRubrics({});
     setStage('objective');
     setObjIndex(0);
     setObjAnswers({});
@@ -80,6 +117,97 @@ export const ExamsView: React.FC = () => {
     setElapsedSeconds(0);
     setSubmitError(null);
     setCompletedAttempt(null);
+  };
+
+  const handleGenerateCustomExam = async () => {
+    setGeneratingExam(true);
+    setGenExamError(null);
+    try {
+      const excludeTitles = allExams.flatMap((e) => [
+        e.title,
+        ...e.subjectiveQuestions.map((sq) => sq.title),
+      ]);
+
+      let newExam: ExamPaper | null = null;
+      if (!isAppOfflineMode) {
+        try {
+          // Pick 2 random distinct curriculum modules for Paper II MEQs
+          const modPool = [...CURRICULUM_MODULES].sort(() => Math.random() - 0.5).slice(0, 2);
+          const meqs: SubjectiveExamQuestion[] = [];
+
+          for (let i = 0; i < modPool.length; i++) {
+            const mod = modPool[i];
+            const res = await fetch('/api/generate-study-items', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                moduleId: mod.id,
+                moduleTitle: `${mod.code} ${mod.title}`,
+                assignmentType: 'Modified Essay (MEQ)',
+                excludeTitles,
+                kind: 'assignment',
+                count: 1,
+              }),
+            });
+            const data = await parseApiJsonResponse(res, 'Could not generate board exam MEQ.');
+            const item = Array.isArray(data.items)
+              ? (data.items[0] as SubjectiveAssignment | undefined)
+              : undefined;
+            if (item) {
+              meqs.push({
+                id: `custom-meq-${mod.id}-${Date.now()}-${i}`,
+                moduleId: mod.id,
+                title: `MEQ ${i + 1}: ${item.title}`,
+                maxMarks: item.maxMarks,
+                scenario: item.clinicalScenario,
+                prompt: item.prompt,
+                rubric: item.rubric,
+                modelAnswer: item.modelAnswer,
+              });
+            }
+          }
+
+          if (meqs.length === 2) {
+            const objQs = [...ALL_QUESTIONS]
+              .sort(() => Math.random() - 0.5)
+              .slice(0, 20)
+              .map((q) => scrambleQuestionOptions(q));
+            const modNames = modPool.map((m) => m.shortTitle).join(' & ');
+            newExam = {
+              id: `exam-custom-${Date.now()}`,
+              title: `Generated Board Mock — ${modNames}`,
+              yearLabel: 'Auto-Generated Mock',
+              boardBody: 'Faculty of Family Medicine · Custom Simulation',
+              description: `Fresh combined exam following official board format: 20 mixed Paper I MCQs (75%) and 2 disease-varied Paper II MEQs (${modNames}, 25%) with full marking schemes.`,
+              durationMinutes: 60,
+              passMarkPercent: 50,
+              objectiveQuestions: objQs,
+              subjectiveQuestions: meqs,
+            };
+          }
+        } catch (err) {
+          if (err instanceof ApiValidationError) throw err;
+          newExam = null;
+        }
+      }
+
+      if (!newExam) {
+        newExam = generateCustomBoardExamOffline(excludeTitles);
+      }
+
+      const updated = [newExam, ...customExams].slice(0, 6);
+      setCustomExams(updated);
+      try {
+        localStorage.setItem(customExamStorageKey, JSON.stringify(updated));
+      } catch {
+        // Ignore storage quota issues
+      }
+      startExam(newExam);
+    } catch (err) {
+      setGenExamError(formatReadableError(err, 'Unable to generate custom board exam.'));
+    } finally {
+      setGeneratingExam(false);
+    }
   };
 
   const formatTimer = (sec: number) => {
@@ -238,6 +366,12 @@ export const ExamsView: React.FC = () => {
               criteriaBreakdown: Array.isArray(data.criteriaBreakdown) ? data.criteriaBreakdown : [],
               strengths: Array.isArray(data.strengths) ? data.strengths : [],
               missedPoints: Array.isArray(data.missedPoints) ? data.missedPoints : [],
+              ...(Array.isArray(data.falseClaims) && data.falseClaims.length > 0
+                ? { falseClaims: data.falseClaims.map(String) }
+                : {}),
+              ...(Array.isArray(data.skippedQuestions) && data.skippedQuestions.length > 0
+                ? { skippedQuestions: data.skippedQuestions.map(String) }
+                : {}),
               modelAnswerSummary:
                 typeof data.modelAnswerSummary === 'string' && data.modelAnswerSummary
                   ? data.modelAnswerSummary
@@ -466,21 +600,117 @@ export const ExamsView: React.FC = () => {
             Paper II — Subjective MEQ Examiner Feedback
           </h2>
 
-          <div className="space-y-4">
+          <div className="space-y-5">
             {completedAttempt.subjectiveResults.map((sr, idx) => (
               <div
                 key={`${sr.questionId}-${idx}`}
-                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#111724] p-5 space-y-3"
+                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#111724] p-5 space-y-4"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">{sr.title}</h3>
-                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  <span
+                    className={`text-xs font-bold tabular-nums ${
+                      sr.grading.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'
+                    }`}
+                  >
                     {sr.grading.score} / {sr.grading.maxMarks} Marks ({sr.grading.percentage}%)
                   </span>
                 </div>
-                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+
+                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
                   {sr.grading.overallFeedback}
                 </p>
+
+                {/* Factor-Based Rubric Breakdown */}
+                {sr.grading.criteriaBreakdown && sr.grading.criteriaBreakdown.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Marking Scheme Breakdown
+                    </div>
+                    {sr.grading.criteriaBreakdown.map((c, cIdx) => {
+                      const pct = c.maxMarks > 0 ? Math.round((c.marksAwarded / c.maxMarks) * 100) : 0;
+                      return (
+                        <div
+                          key={cIdx}
+                          className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161E2E] p-3 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                            <span className="text-slate-900 dark:text-white">{c.criterion}</span>
+                            <span className="text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
+                              {c.marksAwarded}/{c.maxMarks} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-500 rounded-full"
+                              style={{ width: `${Math.min(pct, 100)}%` }}
+                            />
+                          </div>
+                          <p className="text-xs text-slate-600 dark:text-slate-400">{c.comment}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {sr.grading.skippedQuestions && sr.grading.skippedQuestions.length > 0 && (
+                  <div className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100/80 dark:bg-[#161E2E] p-3 text-xs">
+                    <div className="font-bold text-slate-700 dark:text-slate-200 mb-1">
+                      Skipped Questions (0 Marks)
+                    </div>
+                    <ul className="list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">
+                      {sr.grading.skippedQuestions.map((sqItem, sIdx) => (
+                        <li key={sIdx}>{sqItem}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {sr.grading.falseClaims && sr.grading.falseClaims.length > 0 && (
+                  <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs">
+                    <div className="font-bold text-amber-700 dark:text-amber-300 mb-1">
+                      False or Unsafe Clinical Claims (Marks Deducted)
+                    </div>
+                    <ul className="list-disc pl-4 space-y-1 text-slate-800 dark:text-amber-100">
+                      {sr.grading.falseClaims.map((fc, fIdx) => (
+                        <li key={fIdx}>{fc}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {(sr.grading.strengths.length > 0 || sr.grading.missedPoints.length > 0) && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/8 p-3 text-xs">
+                      <div className="font-bold text-emerald-600 dark:text-emerald-400 mb-1">
+                        Clinical Strengths
+                      </div>
+                      <ul className="list-disc pl-4 space-y-1 text-slate-700 dark:text-slate-200">
+                        {(sr.grading.strengths.length > 0
+                          ? sr.grading.strengths
+                          : ['No key marking steps credited.']
+                        ).map((s, sIdx) => (
+                          <li key={sIdx}>{s}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="rounded-lg border border-rose-500/25 bg-rose-500/8 p-3 text-xs">
+                      <div className="font-bold text-rose-600 dark:text-rose-400 mb-1">
+                        Skipped Steps & Missed Points
+                      </div>
+                      <ul className="list-disc pl-4 space-y-1 text-slate-700 dark:text-slate-200">
+                        {(sr.grading.missedPoints.length > 0
+                          ? sr.grading.missedPoints
+                          : ['No major omissions identified.']
+                        ).map((m, mIdx) => (
+                          <li key={mIdx}>{m}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+
                 <div className="rounded-lg border border-blue-500/25 bg-blue-500/8 p-3 text-xs text-slate-700 dark:text-blue-100">
                   <strong>Model Answer: </strong>
                   {sr.grading.modelAnswerSummary}
@@ -690,13 +920,55 @@ export const ExamsView: React.FC = () => {
                     {sq.prompt}
                   </div>
 
+                  {/* Collapsible Paper II Marking Scheme */}
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenRubrics((prev) => ({ ...prev, [sq.id]: !prev[sq.id] }))
+                      }
+                      className="w-full flex items-center justify-between px-4 py-2.5 bg-slate-50 dark:bg-[#111724] text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors"
+                    >
+                      <span>View Marking Scheme ({sq.maxMarks} Marks)</span>
+                      {openRubrics[sq.id] ? (
+                        <ChevronUp className="h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" />
+                      )}
+                    </button>
+                    {openRubrics[sq.id] && (
+                      <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                        {sq.rubric.map((r, rIdx) => (
+                          <div key={rIdx} className="px-4 py-3 text-xs space-y-1">
+                            <div className="flex items-start justify-between gap-3">
+                              <span className="font-bold text-slate-900 dark:text-white">
+                                {r.criterion}
+                              </span>
+                              <span className="font-bold text-emerald-600 dark:text-emerald-400 shrink-0 tabular-nums">
+                                {r.maxMarks} marks
+                              </span>
+                            </div>
+                            <div className="text-slate-600 dark:text-slate-400">{r.guidance}</div>
+                            {r.keyPoints && r.keyPoints.length > 0 && (
+                              <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                {r.keyPoints.map((kp, kIdx) => (
+                                  <li key={kIdx}>{kp}</li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
                   <textarea
                     rows={5}
                     value={subjAnswers[sq.id] || ''}
                     onChange={(e) =>
                       setSubjAnswers((p) => ({ ...p, [sq.id]: e.target.value }))
                     }
-                    placeholder="Type your clinical answer or upload handwritten/PDF/Word files below..."
+                    placeholder="Answer numbered parts clearly (1., 2., 3...) or upload handwritten/PDF/Word files below..."
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B101B] px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
                   />
 
@@ -725,12 +997,12 @@ export const ExamsView: React.FC = () => {
                         key={`${f.name}-${fIdx}`}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs text-slate-700 dark:text-slate-200"
                       >
-                        <FileText className="h-3.5 w-3.5 text-emerald-500" />
-                        <span className="max-w-[160px] truncate">{f.name}</span>
+                        <FileText className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                        <span className="break-all">{f.name}</span>
                         <button
                           type="button"
                           onClick={() => removeSubjFile(sq.id, fIdx)}
-                          className="text-slate-400 hover:text-rose-500"
+                          className="text-slate-400 hover:text-rose-500 shrink-0"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -784,28 +1056,52 @@ export const ExamsView: React.FC = () => {
 
   // Exam Lobby
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      <div>
-        <div className="text-xs font-bold uppercase tracking-wider text-emerald-500">
-          Combined Objective (75%) + Subjective (25%) · Official Certification Format
+    <div className="max-w-7xl mx-auto space-y-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+            The Exams — Board Simulations
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Combined Paper I Objective MCQs (75%) + Paper II Subjective MEQs (25%) with step-by-step marking.
+          </p>
         </div>
-        <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
-          The Exams — Past Family Medicine Board Simulations
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Modeled after Faculty of Family Medicine Membership & board certification exams. Every missed objective question includes a full wrong-answer summary.
-        </p>
+
+        <button
+          type="button"
+          onClick={() => void handleGenerateCustomExam()}
+          disabled={generatingExam}
+          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition-colors shrink-0 disabled:opacity-50"
+        >
+          {generatingExam ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Building Fresh Mock...</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Generate Fresh Board Mock</span>
+            </>
+          )}
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {BOARD_EXAMS.map((exam) => {
+      {genExamError && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 break-words [overflow-wrap:anywhere] overflow-hidden">
+          {genExamError}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {allExams.map((exam) => {
           const lastAttempt = recentExamMap[exam.id];
           const subjTotal = exam.subjectiveQuestions.reduce((a, b) => a + b.maxMarks, 0);
 
           return (
             <div
               key={exam.id}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161E2E] p-6 flex flex-col justify-between space-y-5"
+              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161E2E] p-5 flex flex-col justify-between space-y-4"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 text-xs font-bold">

@@ -50,9 +50,12 @@ export interface ObjectiveQuestion {
 }
 
 export interface RubricCriterion {
+  questionNumber?: number;
   criterion: string;
   maxMarks: number;
   guidance: string;
+  keyPoints?: string[];
+  avoidErrors?: string[];
 }
 
 export interface SubjectiveAssignment {
@@ -160,6 +163,8 @@ export interface AssignmentGradingResult {
   criteriaBreakdown: GradedCriterionResult[];
   strengths: string[];
   missedPoints: string[];
+  falseClaims?: string[];
+  skippedQuestions?: string[];
   modelAnswerSummary: string;
   extractedAttachmentSummary?: string;
 }

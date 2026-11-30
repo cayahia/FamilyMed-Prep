@@ -20,6 +20,7 @@ import {
   ApiValidationError,
   generateStudyItemsOffline,
   parseApiJsonResponse,
+  scrambleQuestionOptions,
 } from '../lib/offlineEngine';
 import { formatReadableError } from '../lib/firebase';
 
@@ -175,7 +176,9 @@ export const PracticeModeView: React.FC = () => {
         throw new Error('No questions could be loaded for this selection.');
       }
 
-      setActiveQuestions(selected.slice(0, targetCount));
+      setActiveQuestions(
+        selected.slice(0, targetCount).map((q) => scrambleQuestionOptions(q))
+      );
     } catch (err) {
       setStartError(formatReadableError(err, 'Unable to start practice session.'));
     } finally {
@@ -193,13 +196,13 @@ export const PracticeModeView: React.FC = () => {
       filteredPool.filter((q) => !excluded.has(q.id) && q.id !== currentQuestion.id)
     );
     if (unusedInPool.length > 0 && !autoGenerateFresh) {
-      return unusedInPool[0];
+      return scrambleQuestionOptions(unusedInPool[0]);
     }
 
     // Generate 1 clinically verified fresh replacement MCQ
     const fresh = await fetchVerifiedMixedQuestions(1);
-    if (fresh.length > 0) return fresh[0];
-    return unusedInPool[0] || null;
+    if (fresh.length > 0) return scrambleQuestionOptions(fresh[0]);
+    return unusedInPool[0] ? scrambleQuestionOptions(unusedInPool[0]) : null;
   };
 
   if (activeQuestions) {
@@ -284,13 +287,13 @@ export const PracticeModeView: React.FC = () => {
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
               Difficulty Tier
             </label>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="flex flex-wrap gap-2">
               {(['All', 'Core', 'Intermediate', 'Board-Hard'] as const).map((tier) => (
                 <button
                   key={tier}
                   type="button"
                   onClick={() => setDifficultyFilter(tier)}
-                  className={`rounded-xl border py-2 px-2 text-xs font-bold transition-colors truncate ${
+                  className={`rounded-xl border py-2 px-3.5 text-xs font-bold whitespace-nowrap transition-colors ${
                     difficultyFilter === tier
                       ? 'border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                       : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#111724] text-slate-700 dark:text-slate-300'
@@ -459,11 +462,11 @@ export const PracticeModeView: React.FC = () => {
                 key={m.id}
                 className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#111724] px-3.5 py-2.5 text-xs"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 leading-snug">
                   <span className="font-bold text-emerald-600 dark:text-emerald-400 mr-1.5">
                     {m.code}
                   </span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                  <span className="font-medium text-slate-800 dark:text-slate-200">
                     {m.shortTitle}
                   </span>
                 </div>

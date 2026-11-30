@@ -104,7 +104,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   active ? 'text-emerald-500' : 'text-slate-400 dark:text-slate-500'
                 }`}
               />
-              <span className="truncate">{item.label}</span>
+              <span>{item.label}</span>
             </button>
           );
         })}

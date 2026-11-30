@@ -9,6 +9,7 @@ import {
   ApiValidationError,
   generateStudyItemsOffline,
   parseApiJsonResponse,
+  scrambleQuestionOptions,
 } from '../lib/offlineEngine';
 import { formatReadableError } from '../lib/firebase';
 
@@ -200,7 +201,7 @@ export const TopicModeView: React.FC<TopicModeViewProps> = ({ initialModuleId })
 
       setActiveQuiz({
         module: activeModule,
-        questions: selected.slice(0, targetCount),
+        questions: selected.slice(0, targetCount).map((q) => scrambleQuestionOptions(q)),
         subtopicLabel: selectedSubtopic === 'ALL' ? undefined : selectedSubtopic,
         durationMinutes: Math.min(Math.max(durationMinutes, 0), 120),
       });
@@ -222,12 +223,12 @@ export const TopicModeView: React.FC<TopicModeViewProps> = ({ initialModuleId })
       pool.filter((q) => !excluded.has(q.id) && q.id !== currentQuestion.id)
     );
     if (unusedInPool.length > 0 && !autoGenerateFresh) {
-      return unusedInPool[0];
+      return scrambleQuestionOptions(unusedInPool[0]);
     }
 
     const fresh = await fetchVerifiedModuleQuestions(1);
-    if (fresh.length > 0) return fresh[0];
-    return unusedInPool[0] || null;
+    if (fresh.length > 0) return scrambleQuestionOptions(fresh[0]);
+    return unusedInPool[0] ? scrambleQuestionOptions(unusedInPool[0]) : null;
   };
 
   if (activeQuiz) {
@@ -316,7 +317,7 @@ export const TopicModeView: React.FC<TopicModeViewProps> = ({ initialModuleId })
                     <span aria-hidden="true">·</span>
                     <span className="text-slate-400 font-medium">{mod.category}</span>
                   </div>
-                  <div className="text-sm font-bold text-slate-900 dark:text-white truncate mt-0.5">
+                  <div className="text-sm font-bold text-slate-900 dark:text-white leading-snug mt-0.5">
                     {mod.title}
                   </div>
                 </div>

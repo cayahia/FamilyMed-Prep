@@ -50,7 +50,7 @@ export const AssignmentsView: React.FC = () => {
   const [selectedId, setSelectedId] = useState<string>(SUBJECTIVE_ASSIGNMENTS[0].id);
   const [typedAnswer, setTypedAnswer] = useState('');
   const [files, setFiles] = useState<File[]>([]);
-  const [showRubric, setShowRubric] = useState(true);
+  const [showRubric, setShowRubric] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [latestSubmission, setLatestSubmission] = useState<AssignmentSubmission | null>(null);
@@ -100,6 +100,9 @@ export const AssignmentsView: React.FC = () => {
     setGenAssignError(null);
     try {
       const targetMod = getModuleById(genModuleId);
+      const excludeTitles = allAssignments
+        .filter((a) => a.moduleId === targetMod.id)
+        .map((a) => a.title);
       let created: SubjectiveAssignment[] = [];
 
       if (isAppOfflineMode) {
@@ -108,6 +111,7 @@ export const AssignmentsView: React.FC = () => {
           moduleTitle: `${targetMod.code} ${targetMod.title}`,
           subtopic: targetMod.subtopics[0] || '',
           assignmentType: genFormat,
+          excludeTitles,
           kind: 'assignment',
           count: 1,
         }).items as SubjectiveAssignment[];
@@ -121,6 +125,7 @@ export const AssignmentsView: React.FC = () => {
               moduleTitle: `${targetMod.code} ${targetMod.title}`,
               subtopic: targetMod.subtopics[0] || '',
               assignmentType: genFormat,
+              excludeTitles,
               kind: 'assignment',
               count: 1,
             }),
@@ -136,6 +141,7 @@ export const AssignmentsView: React.FC = () => {
             moduleTitle: `${targetMod.code} ${targetMod.title}`,
             subtopic: targetMod.subtopics[0] || '',
             assignmentType: genFormat,
+            excludeTitles,
             kind: 'assignment',
             count: 1,
           }).items as SubjectiveAssignment[];
@@ -239,6 +245,12 @@ export const AssignmentsView: React.FC = () => {
             criteriaBreakdown: Array.isArray(data.criteriaBreakdown) ? data.criteriaBreakdown : [],
             strengths: Array.isArray(data.strengths) ? data.strengths : [],
             missedPoints: Array.isArray(data.missedPoints) ? data.missedPoints : [],
+            ...(Array.isArray(data.falseClaims) && data.falseClaims.length > 0
+              ? { falseClaims: data.falseClaims.map(String) }
+              : {}),
+            ...(Array.isArray(data.skippedQuestions) && data.skippedQuestions.length > 0
+              ? { skippedQuestions: data.skippedQuestions.map(String) }
+              : {}),
             modelAnswerSummary:
               typeof data.modelAnswerSummary === 'string' && data.modelAnswerSummary
                 ? data.modelAnswerSummary
@@ -289,18 +301,15 @@ export const AssignmentsView: React.FC = () => {
   const displayedResult = latestSubmission || assignmentHistory[0] || null;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="max-w-7xl mx-auto space-y-5">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-emerald-500">
-            100% Subjective · Automatic Examiner Marking
-          </div>
-          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
-            Subjective Clinical Assignments & Case Portfolios
+          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+            Subjective Clinical Assignments
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Type your answers or upload handwritten/scanned images (JPG, PNG), PDFs, or Word documents (DOC/DOCX) for instant rubric-based marking.
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Type your answers or attach files (JPG, PNG, PDF, DOC/DOCX, TXT) for step-by-step rubric marking.
           </p>
         </div>
 
@@ -323,24 +332,15 @@ export const AssignmentsView: React.FC = () => {
         </div>
       </div>
 
-      {/* Auto-Generate Verified Subjective Assignment Bar */}
-      <div className="rounded-2xl border border-blue-500/30 bg-white dark:bg-[#161E2E] p-4 sm:p-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="h-9 w-9 rounded-xl bg-blue-500/15 text-blue-500 flex items-center justify-center shrink-0 mt-0.5">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Auto-Generate Clinically Audited Subjective Assignment
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Creates a brand-new subjective case with verified guidelines and exact arithmetic rubric marks.
-              </p>
-            </div>
+      {/* Compact Auto-Generate Subjective Assignment Bar */}
+      <div className="rounded-2xl border border-blue-500/30 bg-white dark:bg-[#161E2E] p-3.5 sm:px-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+            <Sparkles className="h-4 w-4 text-blue-500 shrink-0" />
+            <span>Generate Fresh Clinical Case</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={genModuleId}
               onChange={(e) => setGenModuleId(e.target.value)}
@@ -376,7 +376,7 @@ export const AssignmentsView: React.FC = () => {
               {generatingAssign ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Generating & Auditing...</span>
+                  <span>Generating...</span>
                 </>
               ) : (
                 <>
@@ -489,27 +489,34 @@ export const AssignmentsView: React.FC = () => {
               </div>
             </div>
 
-            {/* Expandable Official Marking Rubric */}
+            {/* Expandable Official Marking Scheme */}
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
               <button
                 type="button"
                 onClick={() => setShowRubric((s) => !s)}
                 className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 dark:bg-[#111724] text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors"
               >
-                <span>Official Examiner Marking Rubric ({activeAssignment.maxMarks} Marks Total)</span>
+                <span>Official Marking Scheme ({activeAssignment.maxMarks} Marks Total)</span>
                 {showRubric ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </button>
               {showRubric && (
                 <div className="divide-y divide-slate-200 dark:divide-slate-800">
                   {activeAssignment.rubric.map((r, idx) => (
-                    <div key={idx} className="px-4 py-3 flex items-start justify-between gap-4 text-xs">
-                      <div>
+                    <div key={idx} className="px-4 py-3 text-xs space-y-1.5">
+                      <div className="flex items-start justify-between gap-4">
                         <div className="font-bold text-slate-900 dark:text-white">{r.criterion}</div>
-                        <div className="text-slate-600 dark:text-slate-400 mt-0.5">{r.guidance}</div>
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400 shrink-0 tabular-nums">
+                          {r.maxMarks} marks
+                        </span>
                       </div>
-                      <span className="font-bold text-emerald-600 dark:text-emerald-400 shrink-0 tabular-nums">
-                        {r.maxMarks} marks
-                      </span>
+                      <div className="text-slate-600 dark:text-slate-400">{r.guidance}</div>
+                      {r.keyPoints && r.keyPoints.length > 0 && (
+                        <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          {r.keyPoints.map((kp, kIdx) => (
+                            <li key={kIdx}>{kp}</li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -517,7 +524,7 @@ export const AssignmentsView: React.FC = () => {
             </div>
 
             {/* Submission Form */}
-            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 pt-2">
+            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 pt-1">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
                   Written / Typed Clinical Response
@@ -526,23 +533,20 @@ export const AssignmentsView: React.FC = () => {
                   rows={7}
                   value={typedAnswer}
                   onChange={(e) => setTypedAnswer(e.target.value)}
-                  placeholder="Write your structured answer here (or upload scanned/handwritten notes, genogram drawings, PDFs, or Word documents below)..."
+                  placeholder="Answer numbered questions clearly (1., 2., 3...) so every step is credited accurately..."
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B101B] px-4 py-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
                 />
               </div>
 
-              {/* Multi-Format File Upload Dropzone */}
+              {/* Sleek Supporting Files Upload Row */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                  Upload Supporting Files (Images JPG/PNG/WebP, PDF, Word DOC/DOCX, TXT · Max 5 files)
-                </label>
                 <div
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {
                     e.preventDefault();
                     handleFilesAdded(e.dataTransfer.files);
                   }}
-                  className="rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-[#111724] p-5 text-center hover:border-emerald-500/60 transition-colors"
+                  className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-[#111724] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-emerald-500/60 transition-colors"
                 >
                   <input
                     ref={fileInputRef}
@@ -552,24 +556,26 @@ export const AssignmentsView: React.FC = () => {
                     onChange={(e) => handleFilesAdded(e.target.files)}
                     className="hidden"
                   />
-                  <Upload className="h-7 w-7 text-emerald-500 mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    Drag and drop your genogram photo, PDF, or Word document here
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                    Supports JPG, PNG, WebP, PDF, DOC, DOCX, TXT (up to 10 MB each)
-                  </p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Upload className="h-4 w-4 text-emerald-500 shrink-0" />
+                    <div className="text-xs text-slate-600 dark:text-slate-300">
+                      <span className="font-semibold text-slate-800 dark:text-slate-100">
+                        Attach files (optional):
+                      </span>{' '}
+                      JPG, PNG, PDF, DOC/DOCX, TXT (max 5 files, 10 MB each)
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-emerald-500"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-emerald-500 shrink-0 self-start sm:self-auto"
                   >
                     Choose Files
                   </button>
                 </div>
 
                 {files.length > 0 && (
-                  <div className="mt-3 space-y-2">
+                  <div className="mt-2.5 space-y-2">
                     {files.map((file, idx) => {
                       const isImg = file.type.startsWith('image/');
                       return (
@@ -583,7 +589,7 @@ export const AssignmentsView: React.FC = () => {
                             ) : (
                               <FileText className="h-4 w-4 text-emerald-500 shrink-0" />
                             )}
-                            <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                            <span className="font-medium text-slate-800 dark:text-slate-200 break-all">
                               {file.name}
                             </span>
                             <span className="text-slate-400 shrink-0 tabular-nums">
@@ -594,7 +600,7 @@ export const AssignmentsView: React.FC = () => {
                             type="button"
                             onClick={() => removeFile(idx)}
                             aria-label={`Remove ${file.name}`}
-                            className="text-slate-400 hover:text-rose-500 p-1"
+                            className="text-slate-400 hover:text-rose-500 p-1 shrink-0"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -720,6 +726,35 @@ export const AssignmentsView: React.FC = () => {
                 </div>
               )}
 
+              {/* Skipped Questions & False/Unsafe Claims Diagnostics */}
+              {displayedResult.grading.skippedQuestions &&
+                displayedResult.grading.skippedQuestions.length > 0 && (
+                  <div className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100/80 dark:bg-[#111724] p-4">
+                    <div className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                      Skipped Questions (0 Marks Awarded)
+                    </div>
+                    <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300 list-disc pl-4">
+                      {displayedResult.grading.skippedQuestions.map((sq, idx) => (
+                        <li key={idx}>{sq}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+              {displayedResult.grading.falseClaims &&
+                displayedResult.grading.falseClaims.length > 0 && (
+                  <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-4">
+                    <div className="text-xs font-bold text-amber-700 dark:text-amber-300 mb-1.5">
+                      False or Unsafe Clinical Claims (Marks Deducted)
+                    </div>
+                    <ul className="space-y-1.5 text-xs text-slate-800 dark:text-amber-100 list-disc pl-4">
+                      {displayedResult.grading.falseClaims.map((fc, idx) => (
+                        <li key={idx}>{fc}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
               {/* Strengths & Missed Points */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/8 p-4">
@@ -738,7 +773,7 @@ export const AssignmentsView: React.FC = () => {
 
                 <div className="rounded-xl border border-rose-500/25 bg-rose-500/8 p-4">
                   <div className="text-xs font-bold text-rose-600 dark:text-rose-400 mb-2">
-                    Missed Points / Areas to Improve
+                    Skipped Steps & Missed Points
                   </div>
                   <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-200 list-disc pl-4">
                     {(displayedResult.grading.missedPoints.length > 0

@@ -270,16 +270,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onOpen
   const coveredModules = CURRICULUM_MODULES.filter((m) => (profile.moduleStats[m.id]?.attempted ?? 0) > 0).length;
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Top Row: Emerald Hero Welcome + Membership Programme Card (matching image_c337bd53) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+    <div className="space-y-5 max-w-7xl mx-auto">
+      {/* Top Row: Emerald Hero Welcome + Membership Programme Card */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Welcome Hero Card */}
-        <div className="lg:col-span-8 relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-500 to-teal-600 p-7 text-white shadow-lg flex flex-col justify-between">
+        <div className="lg:col-span-8 relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-500 to-teal-600 p-6 text-white shadow-lg flex flex-col justify-between">
           <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/10 pointer-events-none" />
           <div className="absolute right-20 -bottom-16 h-36 w-36 rounded-full bg-white/5 pointer-events-none" />
 
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-emerald-50/90 mb-3">
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-emerald-50/90 mb-2.5">
               <Sparkles className="h-4 w-4" />
               <span>Welcome Back</span>
             </div>
@@ -291,17 +291,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onOpen
             <p className="mt-2.5 text-sm sm:text-base text-emerald-50/95 max-w-xl leading-relaxed">
               {weeklyTestsCount >= 5
                 ? 'Your Family Medicine preparation this week is outstanding. Keep sharpening clinical reasoning across all 19 syllabus modules.'
-                : 'Ready to master the Family Medicine Membership Curriculum? Start an objective drill or subjective case today.'}
+                : `Ready to master the Family Medicine Membership Curriculum? You have covered ${coveredModules}/19 modules so far.`}
             </p>
-
-            <div className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold text-white tabular-nums">
-              <span>{weeklyTestsCount} tests this week</span>
-              <span aria-hidden="true">·</span>
-              <span>{coveredModules}/19 modules covered</span>
-            </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
               onClick={() => onNavigate('practice')}
               className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-emerald-700 hover:bg-emerald-50 transition-colors shadow-sm whitespace-nowrap shrink-0"
@@ -375,8 +369,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onOpen
         </div>
       </div>
 
-      {/* Six Metric & Activity Cards Grid (matching image_15ab7bef) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+      {/* Six Metric & Activity Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         {/* 1. TESTS DONE */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161E2E] p-6">
           <div className="flex items-start justify-between gap-3">
@@ -653,7 +647,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onOpen
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Bookmark className="h-4 w-4 text-emerald-500 shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                      <div className="text-xs font-semibold text-slate-900 dark:text-white leading-snug">
                         {item.title}
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">

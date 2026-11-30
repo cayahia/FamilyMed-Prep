@@ -2,12 +2,19 @@ import { ALL_QUESTIONS } from '../data/questions';
 import { CURRICULUM_MODULES, getModuleById } from '../data/curriculum';
 import { BRAIN_TEASERS, FLASHCARDS } from '../data/flashcardsAndTeasers';
 import {
+  DISEASE_SUBJECTIVE_BANK,
+  getSubjectiveTemplateForModule,
+} from '../data/subjectiveTemplates';
+import {
   AssignmentGradingResult,
+  BrainTeaser,
+  ExamPaper,
   Flashcard,
   ObjectiveQuestion,
   RubricCriterion,
   StudyRecommendation,
   SubjectiveAssignment,
+  SubjectiveExamQuestion,
   UserStudyProfile,
 } from '../types';
 
@@ -42,25 +49,71 @@ const STOP_WORDS = new Set([
   'have', 'has', 'had', 'not', 'but', 'can', 'will', 'may', 'should', 'could', 'would',
   'such', 'than', 'then', 'when', 'where', 'which', 'while', 'about', 'after', 'before',
   'between', 'each', 'both', 'all', 'any', 'only', 'also', 'must', 'per', 'use', 'using',
-  'give', 'given', 'patient', 'patients', 'management', 'clinical', 'assessment', 'plan',
-  'family', 'medicine', 'care', 'appropriate', 'including', 'identify', 'explain', 'list',
-  'describe', 'outline', 'state', 'discuss', 'based', 'within', 'during', 'over', 'more',
+  'give', 'given', 'gives', 'patient', 'patients', 'management', 'clinical', 'assessment', 'plan',
+  'family', 'medicine', 'care', 'appropriate', 'including', 'identify', 'identifies', 'explain',
+  'explains', 'list', 'lists', 'describe', 'describes', 'outline', 'outlines', 'state', 'states',
+  'discuss', 'based', 'within', 'during', 'over', 'more', 'cites', 'cite', 'addresses', 'address',
+  'checks', 'check', 'ensures', 'ensure', 'initiates', 'initiate', 'starts', 'start',
 ]);
 
 const CLINICAL_SYNONYMS: Record<string, string[]> = {
-  hypertension: ['bp', 'blood pressure', 'antihypertensive', 'amlodipine', 'lisinopril', 'losartan', 'thiazide', 'nifedipine'],
-  diabetes: ['glucose', 'hba1c', 'hyperglycaemia', 'hyperglycemia', 'insulin', 'metformin', 'dka', 'ketones', 'fpg'],
-  genogram: ['pedigree', '3-generation', 'three generation', 'index patient', 'household', 'symbol', 'relationship'],
-  asthma: ['bronchodilator', 'salbutamol', 'saba', 'ics', 'inhaled corticosteroid', 'pefr', 'spirometry', 'wheeze'],
-  malaria: ['artemether', 'lumefantrine', 'artesunate', 'rdt', 'parasitaemia', 'plasmodium', 'act'],
-  tuberculosis: ['tb', 'hrze', 'rifampicin', 'isoniazid', 'ethambutol', 'pyrazinamide', 'sputum', 'genexpert', 'afb'],
-  counseling: ['counselling', 'educate', 'education', 'adherence', 'lifestyle', 'diet', 'smoking', 'follow-up', 'followup'],
-  referral: ['specialist', 'secondary', 'tertiary', 'sbar', 'consultant', 'hospital', 'escalate'],
-  contraception: ['ecp', 'levonorgestrel', 'iud', 'cu-iud', 'implant', 'condom', 'pregnancy'],
+  hypertension: ['bp', 'blood pressure', 'antihypertensive', 'amlodipine', 'lisinopril', 'losartan', 'thiazide', 'nifedipine', 'labetalol', 'hydralazine', 'nicardipine'],
+  diabetes: ['glucose', 'hba1c', 'hyperglycaemia', 'hyperglycemia', 'insulin', 'metformin', 'dka', 'ketones', 'fpg', 'dextrose'],
+  genogram: ['pedigree', '3-generation', 'three generation', 'three-generation', 'index patient', 'proband', 'household', 'symbol', 'double square', 'double circle'],
+  asthma: ['bronchodilator', 'salbutamol', 'ipratropium', 'saba', 'ics', 'inhaled corticosteroid', 'pefr', 'spirometry', 'wheeze', 'hydrocortisone', 'magnesium sulfate'],
+  malaria: ['artemether', 'lumefantrine', 'artesunate', 'rdt', 'parasitaemia', 'plasmodium', 'cerebral malaria', 'falciparum'],
+  tuberculosis: ['hrze', 'rifampicin', 'isoniazid', 'ethambutol', 'pyrazinamide', 'sputum', 'genexpert', 'afb'],
+  counselling: ['counsel', 'counselling', 'counseling', 'educate', 'education', 'adherence', 'lifestyle', 'diet', 'follow-up', 'followup'],
+  referral: ['specialist', 'secondary', 'tertiary', 'sbar', 'consultant', 'hospital', 'escalate', 'transfer'],
+  contraception: ['ecp', 'levonorgestrel', 'iud', 'cu-iud', 'implant', 'birth spacing', 'family planning'],
   safety: ['red flag', 'red flags', 'warning signs', 'return', 'emergency', 'deterioration'],
-  antibiotic: ['amoxicillin', 'ceftriaxone', 'azithromycin', 'doxycycline', 'metronidazole', 'ciprofloxacin', 'penicillin'],
-  fluid: ['iv', 'normal saline', 'ringer', 'rehydration', 'ors', 'resuscitation', 'dehydration'],
+  antibiotic: ['antibiotics', 'amoxicillin', 'ceftriaxone', 'azithromycin', 'doxycycline', 'metronidazole', 'ciprofloxacin', 'penicillin', 'ampicillin', 'gentamicin', 'meropenem', 'co-amoxiclav'],
+  fluid: ['normal saline', '0.9% nacl', 'nacl', 'ringer', 'rehydration', 'ors', 'resomal', 'resuscitation', 'dehydration', 'crystalloid'],
+  uterotonic: ['oxytocin', 'ergometrine', 'misoprostol', 'tranexamic acid', 'txa', 'bimanual', 'massage', 'atony'],
+  palliative: ['morphine', 'hydromorphone', 'opioid', 'lactulose', 'paracentesis', 'hospice', 'bereavement', 'fica', 'spiritual'],
+  spikes: ['setting', 'perception', 'invitation', 'knowledge', 'empathy', 'strategy', 'summary', 'collusion'],
+  eclampsia: ['magnesium sulfate', 'mgso4', 'pritchard', 'zuspan', 'calcium gluconate', 'patellar', 'clonus'],
+  obstruction: ['caesarean', 'c-section', 'bandl', 'moulding', 'caput', 'partograph', 'action line', 'catheter'],
+  abcde: ['airway', 'breathing', 'circulation', 'disability', 'exposure', 'suction', 'jaw thrust', 'cervical spine', 'chest tube', 'thoracostomy'],
+  anaphylaxis: ['adrenaline', 'epinephrine', 'stridor', 'urticaria', 'biphasic', 'hydrocortisone', 'chlorphenamine'],
+  hypoglycaemia: ['hypoglycemia', '10% dextrose', 'dextrose', 'glucose'],
+  kwashiorkor: ['sam', 'severe acute malnutrition', 'f-75', 'f75', 'oedema', 'edema', 'muac', 'resomal'],
 };
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasTermWithBoundary(normalizedText: string, term: string): boolean {
+  const clean = term.trim().toLowerCase();
+  if (!clean) return false;
+  const startBoundary = /^[a-z0-9]/.test(clean) ? '\\b' : '';
+  const endBoundary = /[a-z0-9]$/.test(clean) ? '\\b' : '';
+  const re = new RegExp(`${startBoundary}${escapeRegExp(clean)}${endBoundary}`, 'i');
+  return re.test(normalizedText);
+}
+
+function findTermMatchIndex(normalizedText: string, term: string): number {
+  const clean = term.trim().toLowerCase();
+  if (!clean) return -1;
+  const startBoundary = /^[a-z0-9]/.test(clean) ? '\\b' : '';
+  const endBoundary = /[a-z0-9]$/.test(clean) ? '\\b' : '';
+  const re = new RegExp(`${startBoundary}${escapeRegExp(clean)}${endBoundary}`, 'i');
+  const m = re.exec(normalizedText);
+  return m ? m.index : -1;
+}
+
+const NEGATION_CONTEXT_RE =
+  /\b(no|not|never|avoid|avoiding|avoided|contraindicated|contraindication|stop|stopping|stopped|withhold|withholding|without|do\s+not|don't|must\s+not|should\s+not|refrain|omit)\b/i;
+
+function isNegatedAt(normalizedText: string, matchIndex: number): boolean {
+  if (matchIndex < 0) return false;
+  const prefix = normalizedText.slice(Math.max(0, matchIndex - 42), matchIndex);
+  // Ignore negation from an earlier sentence
+  const lastSentenceBreak = Math.max(prefix.lastIndexOf('.'), prefix.lastIndexOf('\n'), prefix.lastIndexOf(';'));
+  const localPrefix = lastSentenceBreak >= 0 ? prefix.slice(lastSentenceBreak + 1) : prefix;
+  return NEGATION_CONTEXT_RE.test(localPrefix);
+}
 
 function tokenizeClinical(text: string): string[] {
   return text
@@ -71,17 +124,179 @@ function tokenizeClinical(text: string): string[] {
     .filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
 }
 
-function expandClinicalKeywords(rawTokens: string[]): string[] {
-  const expanded = new Set<string>(rawTokens);
-  for (const token of rawTokens) {
-    for (const [root, syns] of Object.entries(CLINICAL_SYNONYMS)) {
-      if (token === root || syns.some((s) => s.includes(token) || token.includes(s))) {
-        expanded.add(root);
-        syns.forEach((s) => expanded.add(s));
-      }
+function expandClinicalToken(token: string): string[] {
+  const expanded = new Set<string>([token]);
+  for (const [root, syns] of Object.entries(CLINICAL_SYNONYMS)) {
+    if (token === root || syns.some((s) => s === token)) {
+      expanded.add(root);
+      syns.forEach((s) => expanded.add(s));
     }
   }
   return Array.from(expanded);
+}
+
+/**
+ * Splits a student's submission into numbered question sections when numbered markers
+ * (e.g., "1.", "Q1:", "Question 2)", "(3)") are present.
+ */
+function parseNumberedSections(text: string): {
+  hasNumberedStructure: boolean;
+  sections: Record<number, string>;
+} {
+  const sections: Record<number, string> = {};
+  const lines = text.split(/\r?\n/);
+  let currentQ: number | null = null;
+  const headerRegex = /^\s*(?:question\s*|task\s*|part\s*|q\s*)?\(?([1-9])\)?\s*[.):\-]\s*(.*)$/i;
+
+  for (const line of lines) {
+    const match = line.match(headerRegex);
+    if (match) {
+      const qNum = Number(match[1]);
+      if (qNum >= 1 && qNum <= 9) {
+        currentQ = qNum;
+        const remainder = (match[2] || '').trim();
+        sections[qNum] = sections[qNum]
+          ? `${sections[qNum]}\n${remainder}`.trim()
+          : remainder;
+        continue;
+      }
+    }
+    if (currentQ !== null) {
+      sections[currentQ] = sections[currentQ]
+        ? `${sections[currentQ]}\n${line}`.trim()
+        : line.trim();
+    }
+  }
+
+  // Fallback for inline "1. ... 2. ... 3. ..." on a single line
+  if (Object.keys(sections).length === 0) {
+    const inlineMatches = Array.from(text.matchAll(/(?:^|\s)(?:q(?:uestion)?\s*)?([1-9])[.)]\s+/gi));
+    if (inlineMatches.length >= 1) {
+      for (let i = 0; i < inlineMatches.length; i++) {
+        const m = inlineMatches[i];
+        const qNum = Number(m[1]);
+        const start = (m.index ?? 0) + m[0].length;
+        const end = i + 1 < inlineMatches.length ? (inlineMatches[i + 1].index ?? text.length) : text.length;
+        const chunk = text.slice(start, end).trim();
+        if (chunk) {
+          sections[qNum] = sections[qNum] ? `${sections[qNum]} ${chunk}` : chunk;
+        }
+      }
+    }
+  }
+
+  const numberedKeys = Object.keys(sections).map(Number);
+  return {
+    hasNumberedStructure: numberedKeys.length >= 1,
+    sections,
+  };
+}
+
+function extractCheckpoints(criterion: RubricCriterion): string[] {
+  if (criterion.keyPoints && criterion.keyPoints.length > 0) {
+    return criterion.keyPoints.map((k) => k.trim()).filter(Boolean);
+  }
+  const rawClauses = criterion.guidance
+    .split(/[;+]+|,\s+(?![^()]*\))/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 6);
+  return rawClauses.length > 0 ? rawClauses : [criterion.guidance || criterion.criterion];
+}
+
+function evaluateCheckpoint(checkpoint: string, normalizedCandidate: string): {
+  matched: boolean;
+  negatedError: boolean;
+  matchedTerms: string[];
+} {
+  const tokens = tokenizeClinical(checkpoint);
+  if (tokens.length === 0) {
+    return { matched: false, negatedError: false, matchedTerms: [] };
+  }
+
+  // Extract explicit clinical numbers/dosages/percentages if present (e.g., 25%, 50%, 10%, 0.5, 14, 3.0)
+  const numericTokens = tokens.filter((t) => /^\d/.test(t));
+  const wordTokens = tokens.filter((t) => !/^\d/.test(t) && t.length >= 3);
+  const checkTokens = wordTokens.length > 0 ? wordTokens : tokens;
+
+  let hits = 0;
+  let negatedHits = 0;
+  const matchedTerms: string[] = [];
+
+  for (const tok of checkTokens) {
+    const variants = expandClinicalToken(tok);
+    let foundIdx = -1;
+    let matchedWord = tok;
+
+    for (const v of variants) {
+      const idx = findTermMatchIndex(normalizedCandidate, v);
+      if (idx >= 0) {
+        foundIdx = idx;
+        matchedWord = v;
+        break;
+      }
+    }
+
+    if (foundIdx >= 0) {
+      if (isNegatedAt(normalizedCandidate, foundIdx) && !/\b(avoid|never|contraindicated|stop|without|not)\b/i.test(checkpoint)) {
+        negatedHits += 1;
+      } else {
+        hits += 1;
+        if (matchedTerms.length < 3) matchedTerms.push(matchedWord);
+      }
+    }
+  }
+
+  // Also credit matched numeric values (e.g., 25%, 50%, 20-25%, 100, 0.1)
+  for (const numTok of numericTokens) {
+    if (hasTermWithBoundary(normalizedCandidate, numTok)) {
+      hits += 0.75;
+    }
+  }
+
+  const requiredHits =
+    checkTokens.length <= 2
+      ? checkTokens.length
+      : Math.max(2, Math.ceil(checkTokens.length * 0.42));
+
+  const isNegatedError = negatedHits > 0 && hits < requiredHits;
+  return {
+    matched: hits >= requiredHits,
+    negatedError: isNegatedError,
+    matchedTerms,
+  };
+}
+
+function detectTrapErrors(avoidErrors: string[] | undefined, normalizedTarget: string): string[] {
+  if (!avoidErrors || avoidErrors.length === 0 || !normalizedTarget.trim()) return [];
+  const triggered: string[] = [];
+
+  for (const trap of avoidErrors) {
+    const trapTokens = tokenizeClinical(trap).filter((t) => t.length >= 3);
+    if (trapTokens.length === 0) continue;
+
+    let trapHits = 0;
+    let trapFirstIdx = -1;
+
+    for (const tok of trapTokens) {
+      const idx = findTermMatchIndex(normalizedTarget, tok);
+      if (idx >= 0) {
+        trapHits += 1;
+        if (trapFirstIdx < 0 || idx < trapFirstIdx) {
+          trapFirstIdx = idx;
+        }
+      }
+    }
+
+    const isSafelyNegated =
+      trapFirstIdx >= 0 && isNegatedAt(normalizedTarget, trapFirstIdx);
+
+    const needed = trapTokens.length <= 2 ? trapTokens.length : Math.ceil(trapTokens.length * 0.65);
+    if (trapHits >= needed && !isSafelyNegated) {
+      triggered.push(trap);
+    }
+  }
+
+  return triggered;
 }
 
 /**
@@ -170,7 +385,6 @@ async function extractDocxTextOffline(buffer: ArrayBuffer): Promise<string> {
 
 function extractPdfPrintableTextOffline(buffer: ArrayBuffer): string {
   const raw = new TextDecoder('latin1').decode(new Uint8Array(buffer));
-  // Extract text literals inside PDF Tj/TJ text operators and readable ASCII chunks
   const literalMatches = Array.from(raw.matchAll(/\(([^()\\]{3,300})\)\s*(?:Tj|'|")/g)).map(
     (m) => m[1]
   );
@@ -291,141 +505,211 @@ export async function gradeSubjectiveOffline(
   }
 
   const combinedText = [typed, ...extractedDocs].join('\n').trim();
-  const normalizedCandidate = combinedText.toLowerCase();
-  const candidateTokens = new Set(tokenizeClinical(combinedText));
+  const normalizedFull = combinedText.toLowerCase();
+  const totalWords = combinedText.split(/\s+/).filter(Boolean).length;
 
-  const rubric =
+  const rubric: RubricCriterion[] =
     input.rubric.length > 0
       ? input.rubric
       : [
           {
+            questionNumber: 1,
             criterion: 'Clinical Assessment, Management & Holistic Family Care',
             maxMarks: input.maxMarks,
             guidance: input.modelAnswer || input.questionPrompt,
           },
         ];
 
-  const modelSentences = input.modelAnswer
-    .split(/[.!?\n;]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 8);
-
   const hasVisualOnlyEvidence =
     combinedText.length < 40 && visualAttachmentNotes.length > 0;
 
+  const { hasNumberedStructure, sections } = parseNumberedSections(combinedText);
+
   const strengths: string[] = [];
   const missedPoints: string[] = [];
+  const falseClaims: string[] = [];
+  const skippedQuestions: string[] = [];
 
-  const criteriaBreakdown = rubric.map((item) => {
-    const baseKeywords = tokenizeClinical(`${item.criterion} ${item.guidance}`);
-    // Pull closely aligned modelAnswer keywords for this criterion
-    const relatedModelSentences = modelSentences.filter((sent) => {
-      const sentTokens = tokenizeClinical(sent);
-      return sentTokens.some((t) => baseKeywords.includes(t));
-    });
-    const criterionTargetTokens = Array.from(
-      new Set([
-        ...baseKeywords,
-        ...relatedModelSentences.flatMap((s) => tokenizeClinical(s)).slice(0, 18),
-      ])
-    );
+  const criteriaBreakdown = rubric.map((item, idx) => {
+    const qNum = item.questionNumber ?? idx + 1;
+    const checkpoints = extractCheckpoints(item);
 
-    const expandedTargets = expandClinicalKeywords(criterionTargetTokens);
-    let hits = 0;
-    const matchedTerms: string[] = [];
+    // If the student numbered answers (e.g. "1. ... 2. ..."), bind Question N strictly to section N
+    // so answering Q1/Q2 never leaks marks into skipped Q3/Q4.
+    const sectionText = hasNumberedStructure ? (sections[qNum] || '').trim() : combinedText;
+    const targetWords = sectionText.split(/\s+/).filter(Boolean).length;
+    const normalizedTarget = sectionText.toLowerCase();
 
-    for (const term of criterionTargetTokens) {
-      const syns = expandClinicalKeywords([term]);
-      const matched =
-        normalizedCandidate.includes(term) ||
-        syns.some((s) => s.length >= 3 && (candidateTokens.has(s) || normalizedCandidate.includes(s)));
-      if (matched) {
-        hits += 1;
-        if (matchedTerms.length < 4) matchedTerms.push(term);
+    if (hasVisualOnlyEvidence) {
+      const provisional = Math.min(Math.round((item.maxMarks * 0.5) * 2) / 2, item.maxMarks);
+      missedPoints.push(`${item.criterion}: verify all steps against the Marking Scheme (${item.guidance})`);
+      return {
+        criterion: item.criterion,
+        marksAwarded: provisional,
+        maxMarks: item.maxMarks,
+        comment: `Provisional offline cap (50%) for visual/scanned upload (${visualAttachmentNotes.join(', ')}). Offline mode cannot read handwriting/diagrams directly; verify all ${checkpoints.length} steps: ${checkpoints.join('; ')}.`,
+      };
+    }
+
+    if (totalWords < 4 || (hasNumberedStructure && targetWords < 2)) {
+      const skipLabel = `${item.criterion}: skipped (0/${item.maxMarks} marks).`;
+      skippedQuestions.push(skipLabel);
+      missedPoints.push(`${item.criterion}: ${checkpoints.join('; ')}`);
+      return {
+        criterion: item.criterion,
+        marksAwarded: 0,
+        maxMarks: item.maxMarks,
+        comment: `Skipped — 0/${item.maxMarks} marks. Required steps: ${checkpoints.join('; ')}`,
+      };
+    }
+
+    let solvedCount = 0;
+    const solvedDescriptions: string[] = [];
+    const missedSteps: string[] = [];
+    const negatedErrors: string[] = [];
+
+    for (const cp of checkpoints) {
+      const res = evaluateCheckpoint(cp, normalizedTarget);
+      if (res.matched) {
+        solvedCount += 1;
+        solvedDescriptions.push(cp);
+      } else {
+        missedSteps.push(cp);
+        if (res.negatedError) {
+          negatedErrors.push(`Contradicted/negated required step: "${cp}"`);
+        }
       }
     }
 
-    // Require minimum genuine clinical effort so zero-substance answers get 0
-    const wordCount = combinedText.split(/\s+/).filter(Boolean).length;
-    let ratio =
-      criterionTargetTokens.length > 0 ? hits / Math.min(criterionTargetTokens.length, 10) : 0;
+    const trapErrors = detectTrapErrors(item.avoidErrors, normalizedTarget);
+    const allErrorsForCriterion = [
+      ...negatedErrors,
+      ...trapErrors.map((t) => `Incorrect/unsafe assertion matching "${t}"`),
+    ];
 
-    if (wordCount < 6 && !hasVisualOnlyEvidence) {
-      ratio = 0;
-    } else if (hasVisualOnlyEvidence) {
-      // Visual-only attachment (e.g., handwritten photo or scanned genogram PDF)
-      // receives baseline provisional marks with explicit note to review against rubric
-      ratio = 0.6;
-    } else if (ratio > 0) {
-      // Calibrate reward scale fairly for concise bulleted medical answers
-      ratio = Math.min(1, ratio * 1.15);
-    } else if (expandedTargets.some((t) => candidateTokens.has(t))) {
-      ratio = 0.25;
+    for (const errText of allErrorsForCriterion) {
+      falseClaims.push(`${item.criterion} — ${errText}. Correct standard: ${item.guidance}`);
     }
 
-    const rawMarks = item.maxMarks * ratio;
-    const marksAwarded = Math.min(Math.max(Math.round(rawMarks * 2) / 2, 0), item.maxMarks);
-    const pct = item.maxMarks > 0 ? marksAwarded / item.maxMarks : 0;
+    // Strict proportional scoring against total checkpoints (ZERO 1.15x boost, ZERO 10-token cap)
+    const checkpointRatio = checkpoints.length > 0 ? solvedCount / checkpoints.length : 0;
+    let rawMarks = item.maxMarks * checkpointRatio;
 
-    if (pct >= 0.6) {
+    // Deduct 0.5–1.0 mark per false/unsafe claim so wrong facts actively reduce the score
+    if (allErrorsForCriterion.length > 0) {
+      const penaltyPerError = Math.max(0.5, Math.min(1, Math.round((item.maxMarks * 0.2) * 2) / 2));
+      rawMarks = Math.max(0, rawMarks - allErrorsForCriterion.length * penaltyPerError);
+    }
+
+    let marksAwarded = Math.min(Math.max(Math.round(rawMarks * 2) / 2, 0), item.maxMarks);
+
+    // Hard 100% guard: never award full marks if any step was missed or any false claim occurred
+    if ((missedSteps.length > 0 || allErrorsForCriterion.length > 0) && marksAwarded >= item.maxMarks) {
+      marksAwarded = Math.max(0, item.maxMarks - 0.5);
+    }
+
+    if (solvedCount === 0 && allErrorsForCriterion.length === 0) {
+      skippedQuestions.push(`${item.criterion}: no required steps addressed (0/${item.maxMarks} marks).`);
+    }
+
+    if (solvedCount > 0) {
       strengths.push(
-        matchedTerms.length > 0
-          ? `${item.criterion}: addressed key concepts (${matchedTerms.join(', ')}).`
-          : `${item.criterion}: substantive submission evaluated.`
+        `${item.criterion} (${marksAwarded}/${item.maxMarks}): covered ${solvedCount}/${checkpoints.length} step${checkpoints.length === 1 ? '' : 's'}.`
       );
-    } else {
-      missedPoints.push(`${item.criterion}: review ${item.guidance}`);
     }
 
-    const comment =
-      marksAwarded === 0
-        ? `No rubric concepts detected for this section. Expected: ${item.guidance}`
-        : hasVisualOnlyEvidence
-        ? `Provisional offline credit recorded for uploaded attachment (${visualAttachmentNotes.join(', ')}). Verify all points in guidance: ${item.guidance}`
-        : pct >= 0.75
-        ? `Strong alignment with examiner rubric (${matchedTerms.join(', ') || 'core clinical points'}).`
-        : `Partially addressed (${matchedTerms.join(', ') || 'some relevant concepts'}). Expand on: ${item.guidance}`;
+    if (missedSteps.length > 0) {
+      missedPoints.push(`${item.criterion} — Missed step(s): ${missedSteps.join(' | ')}`);
+    }
+
+    const parts: string[] = [
+      `Earned ${marksAwarded}/${item.maxMarks} marks (${solvedCount}/${checkpoints.length} marking-scheme steps).`,
+    ];
+    if (missedSteps.length > 0) {
+      parts.push(`Skipped/missed: ${missedSteps.join('; ')}.`);
+    }
+    if (allErrorsForCriterion.length > 0) {
+      parts.push(`False/unsafe claim penalty: ${allErrorsForCriterion.join('; ')}.`);
+    }
 
     return {
       criterion: item.criterion,
       marksAwarded,
       maxMarks: item.maxMarks,
-      comment,
+      comment: parts.join(' '),
     };
   });
 
   const rubricSumMax = criteriaBreakdown.reduce((s, c) => s + c.maxMarks, 0) || input.maxMarks;
-  const totalScore = Math.min(
+  let totalScore = Math.min(
     Math.max(
       Math.round(criteriaBreakdown.reduce((s, c) => s + c.marksAwarded, 0) * 2) / 2,
       0
     ),
     rubricSumMax
   );
+
+  // Global 100% safety guard
+  if (
+    totalScore >= rubricSumMax &&
+    (skippedQuestions.length > 0 || falseClaims.length > 0 || missedPoints.length > 0 || hasVisualOnlyEvidence)
+  ) {
+    totalScore = Math.max(0, rubricSumMax - 0.5);
+  }
+
   const percentage = Math.round((totalScore / rubricSumMax) * 100);
   const passed = percentage >= 50;
 
-  const overallFeedback = hasVisualOnlyEvidence
-    ? `Offline Examiner Mode processed your uploaded file(s) (${visualAttachmentNotes.join(', ')}). Provisional score: ${totalScore}/${rubricSumMax} (${percentage}%). Compare your handwritten/diagram work directly against the rubric and model answer below.`
-    : passed
-    ? `Solid offline examiner assessment (${totalScore}/${rubricSumMax}, ${percentage}%). Your response captured core Family Medicine diagnostic and management criteria. Review any highlighted missed details below to push toward distinction.`
-    : `Offline examiner assessment scored ${totalScore}/${rubricSumMax} (${percentage}%), below the 50% board pass threshold. Review the expected clinical criteria and board model answer below, then resubmit.`;
+  // Build instructive factor-based summary remark
+  const summaryParts: string[] = [];
+  if (hasVisualOnlyEvidence) {
+    summaryParts.push(
+      `Offline mode logged your visual/scanned upload (${visualAttachmentNotes.join(', ')}) with a provisional 50% cap (${totalScore}/${rubricSumMax}) because handwritten/image content requires online AI vision to read directly.`
+    );
+  } else {
+    summaryParts.push(
+      `Scored ${totalScore}/${rubricSumMax} (${percentage}% — ${passed ? 'PASS' : 'NEEDS REVIEW'}).`
+    );
+    if (skippedQuestions.length > 0) {
+      summaryParts.push(
+        `${skippedQuestions.length} section${skippedQuestions.length === 1 ? ' was' : 's were'} skipped or had 0 matched steps.`
+      );
+    }
+    if (missedPoints.length > 0 && skippedQuestions.length === 0) {
+      summaryParts.push(
+        `Partial steps were omitted in ${missedPoints.length} rubric section${missedPoints.length === 1 ? '' : 's'}.`
+      );
+    }
+    if (falseClaims.length > 0) {
+      summaryParts.push(
+        `Detected ${falseClaims.length} false or unsafe clinical claim${falseClaims.length === 1 ? '' : 's'} (marks deducted with corrections below).`
+      );
+    }
+    if (skippedQuestions.length === 0 && missedPoints.length === 0 && falseClaims.length === 0) {
+      summaryParts.push('All required marking-scheme steps were accurately addressed with zero unsafe errors.');
+    }
+  }
+
+  // Silence unused variable lint if normalizedFull was helpful for future diagnostics
+  void normalizedFull;
 
   return {
     score: totalScore,
     maxMarks: rubricSumMax,
     percentage,
     passed,
-    overallFeedback,
+    overallFeedback: summaryParts.join(' '),
     criteriaBreakdown,
     strengths:
       strengths.length > 0
-        ? strengths.slice(0, 5)
-        : ['Submission captured and logged offline for revision.'],
+        ? strengths.slice(0, 6)
+        : ['No valid marking-scheme checkpoints were satisfied in this submission.'],
     missedPoints:
       missedPoints.length > 0
-        ? missedPoints.slice(0, 6)
-        : ['No major rubric omissions detected by offline marking.'],
+        ? missedPoints.slice(0, 8)
+        : [],
+    ...(falseClaims.length > 0 ? { falseClaims: falseClaims.slice(0, 8) } : {}),
+    ...(skippedQuestions.length > 0 ? { skippedQuestions: skippedQuestions.slice(0, 8) } : {}),
     modelAnswerSummary: input.modelAnswer,
     ...(visualAttachmentNotes.length > 0
       ? {
@@ -445,9 +729,9 @@ function shuffleWithMap<T>(arr: T[]): T[] {
   return copy;
 }
 
-function createPermutedQuestion(
+export function scrambleQuestionOptions(
   base: ObjectiveQuestion,
-  uidSuffix: string
+  overrideId?: string
 ): ObjectiveQuestion {
   const indices = shuffleWithMap([0, 1, 2, 3]);
   const options = indices.map((i) => base.options[i]) as [string, string, string, string];
@@ -463,11 +747,39 @@ function createPermutedQuestion(
 
   return {
     ...base,
-    id: `offline-q-${base.moduleId}-${Date.now()}-${uidSuffix}`,
+    ...(overrideId ? { id: overrideId } : {}),
     options,
     correctIndex: newCorrectIndex,
     wrongExplanations,
   };
+}
+
+export function scrambleBrainTeaserOptions(bt: BrainTeaser): BrainTeaser {
+  const indices = shuffleWithMap([0, 1, 2, 3]);
+  const options = indices.map((i) => bt.options[i]) as [string, string, string, string];
+  const newCorrectIndex = indices.indexOf(bt.correctIndex) as 0 | 1 | 2 | 3;
+  const wrongExplanations: Record<number, string> = {};
+  indices.forEach((origIdx, newIdx) => {
+    if (newIdx !== newCorrectIndex) {
+      wrongExplanations[newIdx] =
+        bt.wrongExplanations[origIdx] ||
+        `Option ${['A', 'B', 'C', 'D'][newIdx]} is not the right clinical trap resolution.`;
+    }
+  });
+
+  return {
+    ...bt,
+    options,
+    correctIndex: newCorrectIndex,
+    wrongExplanations,
+  };
+}
+
+function createPermutedQuestion(
+  base: ObjectiveQuestion,
+  uidSuffix: string
+): ObjectiveQuestion {
+  return scrambleQuestionOptions(base, `offline-q-${base.moduleId}-${Date.now()}-${uidSuffix}`);
 }
 
 function buildModuleQuizFromFlashcards(
@@ -516,11 +828,61 @@ function buildModuleQuizFromFlashcards(
   return out;
 }
 
+export function generateCustomBoardExamOffline(excludeExamTitles: string[] = []): ExamPaper {
+  const objectiveQuestions = shuffleWithMap(ALL_QUESTIONS)
+    .slice(0, 20)
+    .map((q, idx) => createPermutedQuestion(q, `ex-${idx}-${Math.random().toString(36).slice(2, 5)}`));
+
+  // Pick 2 distinct disease templates from different modules for Paper II MEQs
+  const excludedSet = new Set(excludeExamTitles.map((s) => s.toLowerCase()));
+  const shuffledBank = shuffleWithMap(DISEASE_SUBJECTIVE_BANK);
+  const pickedTemplates: typeof DISEASE_SUBJECTIVE_BANK = [];
+  const usedModules = new Set<string>();
+
+  for (const tpl of shuffledBank) {
+    if (pickedTemplates.length >= 2) break;
+    if (!usedModules.has(tpl.moduleId) && !excludedSet.has(tpl.title.toLowerCase())) {
+      pickedTemplates.push(tpl);
+      usedModules.add(tpl.moduleId);
+    }
+  }
+  while (pickedTemplates.length < 2 && shuffledBank.length > pickedTemplates.length) {
+    const next = shuffledBank.find((t) => !pickedTemplates.includes(t));
+    if (!next) break;
+    pickedTemplates.push(next);
+  }
+
+  const subjectiveQuestions: SubjectiveExamQuestion[] = pickedTemplates.map((tpl, idx) => ({
+    id: `custom-meq-${tpl.moduleId}-${Date.now()}-${idx}`,
+    moduleId: tpl.moduleId,
+    title: `MEQ ${idx + 1}: ${tpl.diseaseTag}`,
+    maxMarks: tpl.maxMarks,
+    scenario: tpl.clinicalScenario,
+    prompt: tpl.prompt,
+    rubric: tpl.rubric,
+    modelAnswer: tpl.modelAnswer,
+  }));
+
+  const diseaseNames = pickedTemplates.map((t) => t.diseaseTag).join(' & ');
+  return {
+    id: `exam-custom-${Date.now()}`,
+    title: `Generated Board Mock — ${diseaseNames}`,
+    yearLabel: 'Auto-Generated Mock',
+    boardBody: 'Faculty of Family Medicine · Custom Simulation',
+    description: `Fresh combined exam following official board format: 20 mixed Paper I MCQs (75% weight) and 2 disease-varied Paper II MEQs (${diseaseNames}, 25% weight) with full marking schemes.`,
+    durationMinutes: 60,
+    passMarkPercent: 50,
+    objectiveQuestions,
+    subjectiveQuestions,
+  };
+}
+
 export function generateStudyItemsOffline(params: {
   moduleId: string;
   moduleTitle: string;
   subtopic?: string;
   assignmentType?: string;
+  excludeTitles?: string[];
   kind: 'question' | 'flashcard' | 'assignment';
   count: number;
 }): {
@@ -536,7 +898,6 @@ export function generateStudyItemsOffline(params: {
 
     const results: ObjectiveQuestion[] = [];
 
-    // 1. Add teaser-derived MCQs if matching module or mixed
     const matchingTeasers = shuffleWithMap(
       BRAIN_TEASERS.filter((t) => isMixed || t.moduleId === params.moduleId)
     );
@@ -567,7 +928,6 @@ export function generateStudyItemsOffline(params: {
       }
     }
 
-    // 2. Add flashcard-derived active-recall MCQs for the target module
     if (!isMixed && results.length < count) {
       const fcQs = buildModuleQuizFromFlashcards(
         params.moduleId,
@@ -577,7 +937,6 @@ export function generateStudyItemsOffline(params: {
       results.push(...fcQs);
     }
 
-    // 3. Top up with fresh option-permuted variants from the verified clinical question bank
     let idx = 0;
     const pool = candidatePool.length > 0 ? candidatePool : shuffleWithMap(ALL_QUESTIONS);
     while (results.length < count && pool.length > 0) {
@@ -633,56 +992,97 @@ export function generateStudyItemsOffline(params: {
     return { items: cards };
   }
 
-  // kind === 'assignment'
+  // kind === 'assignment' — pull distinct disease template modeled on the original preamble + marking scheme format
   const mod = getModuleById(params.moduleId);
-  const format = params.assignmentType || 'Modified Essay (MEQ)';
+  const format = (params.assignmentType || 'Modified Essay (MEQ)') as SubjectiveAssignment['type'];
+  const tpl = getSubjectiveTemplateForModule(mod.id, format, params.excludeTitles || []);
+
+  if (tpl) {
+    const isDuplicateTitle = (params.excludeTitles || []).some(
+      (t) => t.trim().toLowerCase() === tpl.title.trim().toLowerCase()
+    );
+    // If all module templates were already generated once, pick a fresh disease from a related module
+    // OR add a distinct variant suffix so the learner keeps seeing varied cases
+    const id = `offline-assign-${mod.id}-${Date.now()}`;
+    const assignment: SubjectiveAssignment = {
+      id,
+      moduleId: tpl.moduleId,
+      title: isDuplicateTitle ? `${tpl.title} (Variant Case)` : tpl.title,
+      type: format || tpl.defaultType,
+      curriculumRef: tpl.curriculumRef,
+      estimatedMinutes: tpl.estimatedMinutes,
+      maxMarks: tpl.maxMarks,
+      clinicalScenario: tpl.clinicalScenario,
+      prompt: tpl.prompt,
+      rubric: tpl.rubric,
+      modelAnswer: tpl.modelAnswer,
+    };
+    return { items: [assignment] };
+  }
+
+  // Fallback for unexpected moduleId
   const topicFocus = params.subtopic || mod.subtopics[0] || mod.title;
   const skillFocus = mod.clinicalSkills[0] || 'Focused physical examination & care coordination';
-  const id = `offline-assign-${mod.id}-${Date.now()}`;
-
-  const assignment: SubjectiveAssignment = {
-    id,
+  const fallbackAssignment: SubjectiveAssignment = {
+    id: `offline-assign-${mod.id}-${Date.now()}`,
     moduleId: mod.id,
-    title: `${format}: ${mod.shortTitle} — ${topicFocus.slice(0, 55)}`,
-    type: format as SubjectiveAssignment['type'],
-    curriculumRef: `${mod.code} ${mod.title} (Offline Board Case)`,
+    title: `${format}: ${mod.shortTitle} — ${topicFocus.slice(0, 50)}`,
+    type: format,
+    curriculumRef: `${mod.code} ${mod.title}`,
     estimatedMinutes: 30,
     maxMarks: 20,
-    clinicalScenario: `A 44-year-old patient presents to your district Family Medicine outpatient clinic with a complex presentation relating to ${topicFocus} (${mod.title}). Vital signs are stable at triage, and the patient is accompanied by their spouse who expresses concern about long-term household impact, medication affordability, and whether specialist hospital admission is needed.`,
-    prompt:
-      format === 'Family Genogram'
-        ? `1. Describe or upload a 3-generation Family Genogram capturing index patient, household boundaries, and hereditary/psychosocial risk factors. (6 marks)\n2. Outline your focused clinical assessment, red flags to exclude, and essential primary-care investigations (${skillFocus}). (6 marks)\n3. Formulate a holistic biopsychosocial management and family counselling plan. (4 marks)\n4. Specify clear follow-up intervals and specialist referral triggers. (4 marks)`
-        : format === 'Referral & Care Plan'
-        ? `1. Summarize the key clinical assessment and red-flag differentials from this ${mod.shortTitle} presentation. (4 marks)\n2. Write a structured SBAR-style referral summary and pre-transfer stabilization steps (${skillFocus}). (6 marks)\n3. Design the shared primary-care chronic follow-up and patient/family education plan. (6 marks)\n4. Identify preventive, adherence, and safety-netting strategies. (4 marks)`
-        : format === 'Logbook Reflection'
-        ? `1. Summarize the clinical encounter, key diagnostic reasoning, and practical competency applied (${skillFocus}). (4 marks)\n2. Critically evaluate what went well and any clinical or communication challenges using a structured reflection model. (6 marks)\n3. Link your management decisions to official evidence-based guidelines for ${topicFocus}. (6 marks)\n4. State 2 concrete personal learning actions for future clinic continuity. (4 marks)`
-        : `1. List your top differential diagnoses and immediate red-flag exclusions for this ${mod.shortTitle} case. (4 marks)\n2. Specify targeted history, examination (${skillFocus}), and cost-effective investigations. (6 marks)\n3. Outline definitive first-line pharmacological and non-pharmacological management with safe dosing. (6 marks)\n4. Formulate a family-centred counselling, safety-netting, and follow-up plan. (4 marks)`,
+    clinicalScenario: `A 44-year-old patient presents to your district Family Medicine clinic with an acute complication involving ${topicFocus}. Vital signs show mild distress and the accompanying relative asks about immediate stabilization and long-term household care.`,
+    prompt: `1. List your prioritized diagnosis, top differentials, and red flags to exclude. (4 marks)\n2. Specify targeted history, examination (${skillFocus}), and essential investigations. (6 marks)\n3. Outline definitive first-line management with safe dosing and contraindications. (6 marks)\n4. Formulate a family-centred counselling, safety-netting, and follow-up plan. (4 marks)`,
     rubric: [
       {
-        criterion: 'Differential Diagnosis & Red-Flag Exclusion',
+        questionNumber: 1,
+        criterion: 'Q1: Differential Diagnosis & Red-Flag Exclusion',
         maxMarks: 4,
-        guidance: `Accurately prioritize likely diagnoses in ${topicFocus} and explicitly rule out acute life-threatening differentials.`,
+        guidance: `Prioritizes primary ${mod.shortTitle} diagnosis and rules out acute life threats.`,
+        keyPoints: [
+          `Identifies primary diagnosis within ${topicFocus}`,
+          'Excludes urgent life-threatening red-flag differentials',
+        ],
+        avoidErrors: ['ignore red flags or unstable vitals'],
       },
       {
-        criterion: 'Focused Assessment, Skill & Investigations',
+        questionNumber: 2,
+        criterion: 'Q2: Focused Assessment, Skill & Investigations',
         maxMarks: 6,
-        guidance: `Integrate targeted clinical examination (${skillFocus}) and rational, cost-effective baseline laboratory/imaging tests.`,
+        guidance: `Applies ${skillFocus} and orders targeted baseline investigations.`,
+        keyPoints: [
+          `Performs focused examination including ${skillFocus}`,
+          'Orders targeted baseline laboratory/imaging investigations',
+        ],
+        avoidErrors: ['order untargeted shotgun panels delaying urgent care'],
       },
       {
-        criterion: 'Evidence-Based Clinical Management & Safe Prescribing',
+        questionNumber: 3,
+        criterion: 'Q3: Evidence-Based Management & Safe Prescribing',
         maxMarks: 6,
-        guidance: `Detail guideline-concordant first-line therapy, contraindications, monitoring, or structured referral/SBAR action.`,
+        guidance: 'Initiates guideline first-line therapy with safe dosing and checks contraindications.',
+        keyPoints: [
+          'Initiates evidence-based first-line pharmacological and non-pharmacological treatment',
+          'Checks drug contraindications, renal/hepatic safety, or SBAR referral criteria',
+        ],
+        avoidErrors: ['prescribe contraindicated medication without safety check'],
       },
       {
-        criterion: 'Biopsychosocial Context, Counselling & Follow-Up',
+        questionNumber: 4,
+        criterion: 'Q4: Biopsychosocial Context & Follow-Up',
         maxMarks: 4,
-        guidance: `Address family dynamics, adherence, patient education, red-flag return precautions, and continuity follow-up.`,
+        guidance: 'Engages family support, educates on adherence, and gives clear safety-netting.',
+        keyPoints: [
+          'Engages family/household support and checks adherence barriers',
+          'Gives specific red-flag return precautions and scheduled continuity follow-up',
+        ],
+        avoidErrors: ['discharge without safety-netting or follow-up'],
       },
     ],
-    modelAnswer: `1) Clinical Assessment & Red Flags: Prioritize common ${mod.shortTitle} presentations (${topicFocus}) while actively excluding acute red flags (haemodynamic instability, sepsis, acute organ compromise, or pregnancy/drug contraindications).\n2) Investigations & Competency: Perform focused physical examination and relevant ${skillFocus}; order targeted baseline investigations rather than shotgun panels.\n3) Evidence-Based Management: Initiate guideline-concordant first-line therapy tailored to patient comorbidities, renal/hepatic function, and affordability, or prepare an SBAR referral if specialist care is indicated.\n4) Holistic Family Plan: Engage the spouse/household support, provide clear verbal and written safety-netting instructions for urgent return, and schedule continuity follow-up.`,
+    modelAnswer: `1. Prioritize ${topicFocus} and exclude immediate life threats. 2. Perform focused exam (${skillFocus}) + targeted baseline investigations. 3. Start guideline first-line therapy checking contraindications and referral criteria. 4. Engage family, provide red-flag return safety-netting, and schedule follow-up.`,
   };
 
-  return { items: [assignment] };
+  return { items: [fallbackAssignment] };
 }
 
 export function generateRecommendationsOffline(profile: UserStudyProfile): StudyRecommendation[] {

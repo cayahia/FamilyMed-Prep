@@ -122,7 +122,14 @@ async function createServer() {
       const modelAnswer = typeof req.body.modelAnswer === 'string' ? req.body.modelAnswer.slice(0, 6000) : '';
       const maxMarks = Math.min(Math.max(Number(req.body.maxMarks) || 20, 1), 200);
 
-      let rubricList: Array<{ criterion: string; maxMarks: number; guidance: string }> = [];
+      let rubricList: Array<{
+        questionNumber?: number;
+        criterion: string;
+        maxMarks: number;
+        guidance: string;
+        keyPoints?: string[];
+        avoidErrors?: string[];
+      }> = [];
       try {
         if (typeof req.body.rubric === 'string') {
           const parsed = JSON.parse(req.body.rubric);
@@ -142,21 +149,32 @@ async function createServer() {
       const ai = getGeminiClient();
 
       const rubricText = rubricList
-        .map((r, i) => `${i + 1}. ${r.criterion} (Max ${r.maxMarks} marks): ${r.guidance}`)
-        .join('\n');
+        .map((r, i) => {
+          const qNum = r.questionNumber ?? i + 1;
+          const kpText =
+            Array.isArray(r.keyPoints) && r.keyPoints.length > 0
+              ? `\n   Marking-Scheme Steps (all required for full marks):\n   - ${r.keyPoints.join('\n   - ')}`
+              : '';
+          const avoidText =
+            Array.isArray(r.avoidErrors) && r.avoidErrors.length > 0
+              ? `\n   False/Unsafe Traps to Penalize if Claimed:\n   - ${r.avoidErrors.join('\n   - ')}`
+              : '';
+          return `Question/Criterion ${qNum}: ${r.criterion} (Max ${r.maxMarks} marks)\n   Guidance: ${r.guidance}${kpText}${avoidText}`;
+        })
+        .join('\n\n');
 
       const gradingInstructions = `You are a Senior Examiner for the Faculty of Family Medicine Membership Programme (board certification).
-Mark the candidate's subjective submission fairly, rigorously, and constructively against the official curriculum rubric.
+Mark the candidate's subjective submission STRICTLY, transparently, and constructively against the official marking scheme.
 
 ASSIGNMENT / QUESTION: ${questionTitle}
 MAXIMUM MARKS: ${maxMarks}
-CLINICAL SCENARIO:
+CLINICAL PREAMBLE / SCENARIO:
 ${clinicalScenario}
 
-CANDIDATE PROMPT:
+CANDIDATE NUMBERED QUESTIONS:
 ${questionPrompt}
 
-OFFICIAL MARKING RUBRIC:
+OFFICIAL MARKING SCHEME:
 ${rubricText || `Total ${maxMarks} marks covering clinical accuracy, diagnostic reasoning, safe management, and holistic family/community context.`}
 
 REFERENCE MODEL ANSWER:
@@ -167,12 +185,20 @@ ${typedAnswer || '(No typed text provided; inspect attached document/image files
 
 ${extractedTextBlocks.length > 0 ? `EXTRACTED TEXT FROM UPLOADED DOCUMENTS:\n${extractedTextBlocks.join('\n\n')}` : ''}
 
-Strict Marking Rules:
-- Inspect any attached images (handwritten notes, genograms, ECG/clinical plans) and PDFs/Word text thoroughly.
-- ZERO-HALLUCINATION CREDIT: Only award marks for concepts the candidate actually wrote or clearly illustrated. Never invent or assume unspoken points. Award 0 marks for blank, off-topic, or clinically dangerous/contraindicated answers on a criterion.
-- Award exact marks (in 0.5-mark increments max) per rubric criterion so criteriaBreakdown sums EXACTLY to total score out of ${maxMarks}.
-- Set passed = true only if percentage >= 50.
-- Highlight genuine clinical strengths, specific missed points or unsafe clinical errors, and summarize the board-standard model answer clearly.`;
+STRICT FACTOR-BASED MARKING RULES (MANDATORY):
+1. INSPECT EVERY NUMBERED QUESTION AND EVERY STEP INDIVIDUALLY:
+   - Check which questions (Q1, Q2, Q3...) the candidate actually answered vs skipped.
+   - If a numbered question is skipped or left unanswered, you MUST award 0 marks for that criterion, state "Skipped Question" in its comment, and add it to skippedQuestions.
+2. STEP-BY-STEP PROPORTIONAL CREDIT:
+   - Within each answered question, verify each required Marking-Scheme Step (keyPoint). If the candidate solves 2 out of 4 steps, award ~50% of that criterion's marks (rounded to 0.5 marks) — NEVER award full marks when steps are omitted.
+3. FALSE / WRONG / UNSAFE CLAIMS PENALTY:
+   - If the candidate states something medically false, contradicts a required step (e.g., withholding indicated insulin/antibiotics/adrenaline), or commits any listed False/Unsafe Trap affirmatively (rather than warning to avoid it), DEDUCT 0.5 to 1.0 mark on that criterion (minimum 0), explain clearly WHY it is wrong in falseClaims, and NEVER award full marks on that criterion.
+4. ZERO 100% INFLATION GUARD:
+   - NEVER award 100% (${maxMarks}/${maxMarks}) unless EVERY numbered question, EVERY required marking-scheme step, and ZERO false/unsafe claims are verified in what the candidate explicitly wrote or illustrated.
+5. EDUCATIONAL LEARNING REMARKS:
+   - In criteriaBreakdown[i].comment, clearly state how many steps were solved, which steps were skipped/missed, and any false statements corrected.
+   - In overallFeedback, summarize total marks earned based on correct answers, skipped questions/steps, and false claims so the student learns exactly how to improve.
+   - Set passed = true only if percentage >= 50.`;
 
       const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
         ...inlineParts,
@@ -192,7 +218,7 @@ Strict Marking Rules:
               maxMarks: { type: Type.NUMBER, description: 'Maximum possible marks.' },
               percentage: { type: Type.NUMBER, description: 'Rounded percentage 0-100.' },
               passed: { type: Type.BOOLEAN, description: 'True if percentage >= 50.' },
-              overallFeedback: { type: Type.STRING, description: 'Constructive examiner feedback summary.' },
+              overallFeedback: { type: Type.STRING, description: 'Constructive examiner feedback explaining exact marks, skipped items, and corrections.' },
               criteriaBreakdown: {
                 type: Type.ARRAY,
                 items: {
@@ -213,6 +239,16 @@ Strict Marking Rules:
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
               },
+              falseClaims: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: 'Any wrong, contradictory, or unsafe claims written by the candidate with brief correction.',
+              },
+              skippedQuestions: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: 'Any numbered questions or sections completely skipped by the candidate.',
+              },
               modelAnswerSummary: { type: Type.STRING },
               extractedAttachmentSummary: {
                 type: Type.STRING,
@@ -230,6 +266,16 @@ Strict Marking Rules:
         .replace(/\s*```$/i, '')
         .trim();
       const graded = JSON.parse(rawText || '{}');
+
+      const falseClaims: string[] = Array.isArray(graded.falseClaims)
+        ? graded.falseClaims.filter((x: unknown) => typeof x === 'string' && x.trim().length > 0).slice(0, 8)
+        : [];
+      const skippedQuestions: string[] = Array.isArray(graded.skippedQuestions)
+        ? graded.skippedQuestions.filter((x: unknown) => typeof x === 'string' && x.trim().length > 0).slice(0, 8)
+        : [];
+      const missedPoints: string[] = Array.isArray(graded.missedPoints)
+        ? graded.missedPoints.filter((x: unknown) => typeof x === 'string' && x.trim().length > 0).slice(0, 8)
+        : [];
 
       // Reconcile criteriaBreakdown deterministically so rubric rows and total score ALWAYS match
       const rawBreakdown: Array<{
@@ -258,7 +304,7 @@ Strict Marking Rules:
                 maxMarks: r.maxMarks,
                 comment: typeof matched?.comment === 'string' && matched.comment.trim()
                   ? matched.comment.trim()
-                  : 'Evaluated against rubric criterion.',
+                  : `Awarded ${clamped}/${r.maxMarks} marks based on marking-scheme steps.`,
               };
             })
           : rawBreakdown.map((c) => {
@@ -277,10 +323,18 @@ Strict Marking Rules:
 
       const rubricMaxSum = sanitizedBreakdown.reduce((s, c) => s + c.maxMarks, 0);
       const criteriaSum = sanitizedBreakdown.reduce((s, c) => s + c.marksAwarded, 0);
-      const boundedScore =
+      let boundedScore =
         sanitizedBreakdown.length > 0 && rubricMaxSum === maxMarks
           ? Math.min(Math.max(Math.round(criteriaSum * 2) / 2, 0), maxMarks)
           : Math.min(Math.max(Math.round((Number(graded.score) || 0) * 2) / 2, 0), maxMarks);
+
+      // Guard against accidental 100% when omissions or false claims were recorded
+      if (
+        boundedScore >= maxMarks &&
+        (falseClaims.length > 0 || skippedQuestions.length > 0 || missedPoints.length > 0)
+      ) {
+        boundedScore = Math.max(0, maxMarks - 0.5);
+      }
 
       const percentage = Math.round((boundedScore / maxMarks) * 100);
 
@@ -289,13 +343,19 @@ Strict Marking Rules:
         maxMarks,
         percentage,
         passed: percentage >= 50,
-        overallFeedback: graded.overallFeedback || 'Submission evaluated against Family Medicine Membership criteria.',
+        overallFeedback: graded.overallFeedback || 'Submission evaluated against Family Medicine Membership marking scheme.',
         criteriaBreakdown: sanitizedBreakdown,
         strengths: Array.isArray(graded.strengths) ? graded.strengths : [],
-        missedPoints: Array.isArray(graded.missedPoints) ? graded.missedPoints : [],
+        missedPoints,
+        ...(falseClaims.length > 0 ? { falseClaims } : {}),
+        ...(skippedQuestions.length > 0 ? { skippedQuestions } : {}),
         modelAnswerSummary: graded.modelAnswerSummary || modelAnswer,
-        extractedAttachmentSummary:
-          graded.extractedAttachmentSummary || (fileNames.length > 0 ? `Evaluated files: ${fileNames.join(', ')}` : undefined),
+        ...(graded.extractedAttachmentSummary || fileNames.length > 0
+          ? {
+              extractedAttachmentSummary:
+                graded.extractedAttachmentSummary || `Evaluated files: ${fileNames.join(', ')}`,
+            }
+          : {}),
         uploadedFileNames: fileNames,
       });
     } catch (error) {
@@ -414,12 +474,29 @@ ${draftJson}`;
         const items = (Array.isArray(parsed) ? parsed : [])
           .filter((q) => q && q.isValid !== false && q.stem && q.option0 && q.option1 && q.option2 && q.option3)
           .map((q, idx) => {
-            const correctIndex = Math.min(Math.max(Number(q.correctIndex) || 0, 0), 3);
+            const rawCorrect = Math.min(Math.max(Number(q.correctIndex) || 0, 0), 3);
+            const rawOpts = [q.option0, q.option1, q.option2, q.option3];
+            const rawWrong: Record<number, string> = {
+              0: q.wrongExplanation0 || 'This option does not address the primary clinical priority.',
+              1: q.wrongExplanation1 || 'This option is less appropriate for this presentation.',
+              2: q.wrongExplanation2 || 'This option does not align with board guidelines.',
+              3: q.wrongExplanation3 || 'This option is incorrect for the given findings.',
+            };
+
+            const order = [0, 1, 2, 3];
+            for (let i = order.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [order[i], order[j]] = [order[j], order[i]];
+            }
+
+            const options = order.map((origIdx) => rawOpts[origIdx]) as [string, string, string, string];
+            const correctIndex = order.indexOf(rawCorrect) as 0 | 1 | 2 | 3;
             const wrongExplanations: Record<number, string> = {};
-            if (correctIndex !== 0) wrongExplanations[0] = q.wrongExplanation0 || 'This option does not address the primary clinical priority.';
-            if (correctIndex !== 1) wrongExplanations[1] = q.wrongExplanation1 || 'This option is less appropriate for this presentation.';
-            if (correctIndex !== 2) wrongExplanations[2] = q.wrongExplanation2 || 'This option does not align with board guidelines.';
-            if (correctIndex !== 3) wrongExplanations[3] = q.wrongExplanation3 || 'This option is incorrect for the given findings.';
+            order.forEach((origIdx, newIdx) => {
+              if (newIdx !== correctIndex) {
+                wrongExplanations[newIdx] = rawWrong[origIdx];
+              }
+            });
 
             const resolvedModuleId =
               isMixed && VALID_MODULE_IDS.includes(q.moduleId)
@@ -436,7 +513,7 @@ ${draftJson}`;
               difficulty: diff,
               sourceTag: 'Verified AI Board Generator',
               stem: q.stem,
-              options: [q.option0, q.option1, q.option2, q.option3] as [string, string, string, string],
+              options,
               correctIndex,
               wrongExplanations,
               correctExplanation: q.correctExplanation,
@@ -447,6 +524,9 @@ ${draftJson}`;
         res.json({ items });
         return;
       } else if (kind === 'assignment') {
+        const excludeTitles = Array.isArray(req.body.excludeTitles)
+          ? (req.body.excludeTitles as unknown[]).filter((t): t is string => typeof t === 'string').slice(0, 20)
+          : [];
         const assignSchema = {
           type: Type.OBJECT,
           properties: {
@@ -462,9 +542,18 @@ ${draftJson}`;
               items: {
                 type: Type.OBJECT,
                 properties: {
+                  questionNumber: { type: Type.INTEGER },
                   criterion: { type: Type.STRING },
                   maxMarks: { type: Type.INTEGER },
                   guidance: { type: Type.STRING },
+                  keyPoints: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                  avoidErrors: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
                 },
               },
             },
@@ -474,16 +563,20 @@ ${draftJson}`;
         };
 
         const draftAssignPrompt = `You are a Senior Examiner for the Faculty of Family Medicine Membership Programme.
-Create 1 realistic, clinically rigorous subjective assignment for medical trainees.
+Create 1 realistic, clinically rigorous subjective assignment following the exact official Preamble + Numbered Questions + Step-by-Step Marking Scheme pattern.
 Module: ${moduleTitle} (id: ${moduleId})
 Assignment Format: ${assignmentType} (choose one exact format label from: "Modified Essay (MEQ)", "Longitudinal Case Study", "Family Genogram", "Referral & Care Plan", "Logbook Reflection")
 ${subtopic ? `Focus Topic: ${subtopic}` : ''}
+${excludeTitles.length > 0 ? `DO NOT repeat any of these existing diseases/cases — choose a DIFFERENT realistic disease, patient age, vitals, and clinical twist:\n- ${excludeTitles.join('\n- ')}` : ''}
 
 Requirements (ZERO CLINICAL MISTAKES):
-- Rich realistic patient vignette with exact vitals, labs, and family/community context.
-- Structured numbered prompt (3–4 clear sub-tasks).
-- 3 to 4 rubric criteria whose maxMarks sum EXACTLY to total maxMarks (between 20 and 30).
-- Comprehensive, medically accurate modelAnswer aligned with WHO / GCPS / standard guidelines.`;
+- Preamble (clinicalScenario): Rich realistic patient vignette with exact age, sex, vitals (BP, HR, RR, Temp, SpO2), labs, and family/community context.
+- Numbered Prompt (prompt): 3 or 4 clear numbered questions, EACH ending with exact marks in parentheses matching the rubric criterion 1-to-1, e.g.:
+  "1. ... (5 marks)\n2. ... (8 marks)\n3. ... (7 marks)"
+- Marking Scheme (rubric): 3 to 4 criteria aligned 1-to-1 with questionNumber (1, 2, 3...) whose maxMarks sum EXACTLY to total maxMarks (between 15 and 30).
+  - Include 2–4 explicit checkable clinical steps in keyPoints per criterion.
+  - Include 1–3 common false/unsafe clinical mistakes in avoidErrors per criterion so automated marking catches unsafe answers.
+- Comprehensive, medically accurate modelAnswer numbered 1, 2, 3... matching WHO / GCPS / standard guidelines.`;
 
         const draftRes = await ai.models.generateContent({
           model: MODEL_NAME,
@@ -495,7 +588,7 @@ Requirements (ZERO CLINICAL MISTAKES):
           },
         });
 
-        const auditAssignPrompt = `Audit this Family Medicine subjective assignment for clinical accuracy, guideline concordance, safe dosing, and arithmetic consistency (verify that rubric criterion maxMarks sum EXACTLY to total maxMarks). Fix any error and set isValid = true.
+        const auditAssignPrompt = `Audit this Family Medicine subjective assignment for clinical accuracy, guideline concordance, safe dosing, 1-to-1 alignment between prompt numbered questions "(X marks)" and rubric questionNumber/maxMarks, explicit keyPoints + avoidErrors, and exact sum of rubric maxMarks. Fix any error and set isValid = true.
 
 DRAFT ASSIGNMENT JSON:
 ${(draftRes.text ?? '{}').trim()}`;
@@ -512,12 +605,26 @@ ${(draftRes.text ?? '{}').trim()}`;
 
         const parsed = JSON.parse((verifiedRes.text ?? '{}').trim());
         const rubric = Array.isArray(parsed.rubric) && parsed.rubric.length > 0
-          ? parsed.rubric.map((r: { criterion?: string; maxMarks?: number; guidance?: string }) => ({
-              criterion: r.criterion || 'Clinical Assessment & Management',
+          ? parsed.rubric.map((r: {
+              questionNumber?: number;
+              criterion?: string;
+              maxMarks?: number;
+              guidance?: string;
+              keyPoints?: string[];
+              avoidErrors?: string[];
+            }, idx: number) => ({
+              questionNumber: Number(r.questionNumber) || idx + 1,
+              criterion: r.criterion || `Q${idx + 1}: Clinical Assessment & Management`,
               maxMarks: Math.max(1, Number(r.maxMarks) || 5),
               guidance: r.guidance || 'Demonstrates safe, evidence-based clinical reasoning.',
+              ...(Array.isArray(r.keyPoints) && r.keyPoints.length > 0
+                ? { keyPoints: r.keyPoints.filter((k) => typeof k === 'string' && k.trim()).slice(0, 5) }
+                : {}),
+              ...(Array.isArray(r.avoidErrors) && r.avoidErrors.length > 0
+                ? { avoidErrors: r.avoidErrors.filter((k) => typeof k === 'string' && k.trim()).slice(0, 4) }
+                : {}),
             }))
-          : [{ criterion: 'Clinical Management', maxMarks: 20, guidance: 'Accurate diagnosis and holistic care plan.' }];
+          : [{ questionNumber: 1, criterion: 'Q1: Clinical Management', maxMarks: 20, guidance: 'Accurate diagnosis and holistic care plan.' }];
 
         const sumMarks = rubric.reduce((acc: number, r: { maxMarks: number }) => acc + r.maxMarks, 0);
         const validTypes = [

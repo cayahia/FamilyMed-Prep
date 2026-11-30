@@ -53,12 +53,12 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <Menu className="h-5 w-5" />
         </button>
-        <span className="text-sm font-medium text-slate-500 dark:text-slate-400 truncate">
+        <span className="text-sm font-medium text-slate-500 dark:text-slate-400 leading-snug">
           {ROUTE_TITLES[activeRoute]}
         </span>
       </div>
 
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex items-center gap-2.5 shrink-0">
         <PWAInstallButton variant="header" />
 
         {/* App-Only Offline Mode Toggle (only shown in installed desktop/mobile app) */}
@@ -119,7 +119,7 @@ export const Header: React.FC<HeaderProps> = ({
           onClick={onOpenSyncModal}
           className="flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors whitespace-nowrap shrink-0"
         >
-          <span className="hidden sm:inline text-xs font-semibold tracking-wide text-slate-700 dark:text-slate-200 max-w-[140px] truncate">
+          <span className="hidden sm:inline text-xs font-semibold tracking-wide text-slate-700 dark:text-slate-200">
             {profile.name}
           </span>
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500 text-xs font-bold text-white shadow-xs">

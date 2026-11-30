@@ -123,7 +123,7 @@ export const SyncSettingsModal: React.FC<SyncSettingsModalProps> = ({ open, onCl
                   <Cloud className="h-4 w-4 shrink-0" />
                   <span>Cloud Sync Active · Device Saved</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                <p className="text-xs text-slate-600 dark:text-slate-400 break-all mt-0.5">
                   Signed in as {user.email || user.displayName}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-500 mt-1">

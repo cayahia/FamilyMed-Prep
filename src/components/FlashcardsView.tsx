@@ -239,7 +239,7 @@ export const FlashcardsView: React.FC = () => {
             >
               {/* Front */}
               <div className="absolute inset-0 backface-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161E2E] p-7 sm:p-10 flex flex-col justify-between shadow-sm">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-400">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-400">
                   <span>{currentCard.subtopic}</span>
                   <span>{currentCard.curriculumRef}</span>
                 </div>
@@ -258,7 +258,7 @@ export const FlashcardsView: React.FC = () => {
 
               {/* Back */}
               <div className="absolute inset-0 backface-hidden rotate-y-180 rounded-2xl border border-emerald-500/50 bg-slate-50 dark:bg-[#13202E] p-7 sm:p-10 flex flex-col justify-between shadow-sm overflow-y-auto">
-                <div className="flex items-center justify-between text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                   <span>Answer · {currentCard.subtopic}</span>
                   <span>{currentCard.curriculumRef}</span>
                 </div>
@@ -305,7 +305,7 @@ export const FlashcardsView: React.FC = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-4 gap-2 w-full sm:w-auto">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto">
               <button
                 onClick={() => void handleRate('again')}
                 className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-3.5 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500 hover:text-white transition-colors"

@@ -230,7 +230,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onNavigate }) => {
                     <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                       {mod.code} · {mod.category}
                     </div>
-                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate mt-0.5">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white leading-snug mt-0.5">
                       {mod.title}
                     </div>
                   </div>
@@ -344,7 +344,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onNavigate }) => {
                       <div className="flex items-center gap-3 min-w-0">
                         <BookOpen className="h-4 w-4 text-emerald-500 shrink-0" />
                         <div className="min-w-0">
-                          <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                          <div className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
                             {q.title}
                           </div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -427,7 +427,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onNavigate }) => {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <ClipboardList className="h-4 w-4 text-emerald-500 shrink-0" />
-                      <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                      <span className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
                         {a.assignmentTitle}
                       </span>
                     </div>
@@ -464,7 +464,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onNavigate }) => {
                   <div className="flex items-center gap-3 min-w-0">
                     <Award className="h-5 w-5 text-emerald-500 shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                      <div className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
                         {ex.examTitle}
                       </div>
                       <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">

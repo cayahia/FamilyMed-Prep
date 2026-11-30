@@ -11,6 +11,7 @@ import {
 import { BRAIN_TEASERS } from '../data/flashcardsAndTeasers';
 import { getModuleById } from '../data/curriculum';
 import { useStudy } from '../context/StudyContext';
+import { scrambleBrainTeaserOptions } from '../lib/offlineEngine';
 import { QuizAnswerRecord } from '../types';
 
 const LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -31,11 +32,20 @@ export const BrainTeasersView: React.FC = () => {
   const [streak, setStreak] = useState(0);
   const [elapsedTotal, setElapsedTotal] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [sessionSeed, setSessionSeed] = useState(0);
 
   const teasers = useMemo(() => {
-    if (category === 'All') return BRAIN_TEASERS;
-    return BRAIN_TEASERS.filter((b) => b.category === category);
-  }, [category]);
+    const base =
+      category === 'All'
+        ? [...BRAIN_TEASERS]
+        : BRAIN_TEASERS.filter((b) => b.category === category);
+    for (let i = base.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [base[i], base[j]] = [base[j], base[i]];
+    }
+    return base.map((bt) => scrambleBrainTeaserOptions(bt));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [category, sessionSeed]);
 
   const current = teasers[index];
   const currentAnswer = current ? selected[current.id] : undefined;
@@ -125,6 +135,7 @@ export const BrainTeasersView: React.FC = () => {
 
   const resetSession = (nextCategory = category) => {
     setCategory(nextCategory);
+    setSessionSeed((s) => s + 1);
     setIndex(0);
     setSelected({});
     setSecondsLeft(60);
